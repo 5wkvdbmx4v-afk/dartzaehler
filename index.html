@@ -1031,7 +1031,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-08.6';
+const APP_VERSION = '2026-12-08.7';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1245,7 +1245,7 @@ function forecast(){
 }
 
 /* ---------- Turnierplan ---------- */
-let plTab = 'boards';
+let plTab = VISITOR ? 'groups' : 'boards';
 const PTABS = [['boards','Scheiben'],['groups','Gruppen'],['ko','K.o.-Phase'],['all','Alle Spiele']];
 const tabsHtml = (list, cur) => list.map(([k,l])=>`<button role="tab" data-t="${k}" class="${k===cur?'on':''}" aria-selected="${k===cur}">${l}</button>`).join('');
 function renderPlan(){
