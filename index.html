@@ -1032,7 +1032,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-08.9';
+const APP_VERSION = '2026-12-08.10';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1041,7 +1041,7 @@ async function checkVersion(){
     if(!m || m[1]===APP_VERSION) return;
     newVersion = true;
     // Auf Übersichtsseiten gefahrlos neu laden; im Spiel nur Hinweis (Spielstand bleibt ohnehin gespeichert)
-    if(['home','plan','bview'].includes(curView()) && !document.querySelector('#bdForm')) location.reload();
+    if((['home','plan','bview'].includes(curView()) && !document.querySelector('#bdForm')) || (curView()==='admin' && !adDirty && !document.querySelector('#adBody input:focus, #adBody select:focus, #adBody textarea:focus') && $('#amodal').classList.contains('hidden'))) location.reload();
     else $('#verBar').classList.remove('hidden');
   }catch(e){}
 }
