@@ -347,7 +347,7 @@ table.tab{width:100%;border-collapse:collapse;table-layout:fixed}
 .km.hold{opacity:.72}
 /* Zählen an einer Scheibe */
 .bnum{font-size:140px;font-weight:700;line-height:.95;text-align:center;margin:8px 0 2px}
-.bsub{text-align:center;font-size:16px;text-transform:uppercase;color:var(--muted);margin-bottom:24px}
+.bsub{text-align:center;font-size:26px;font-weight:700;text-transform:uppercase;color:var(--muted);margin-bottom:24px}
 .next{box-shadow:inset 0 0 0 1px var(--navy-30);padding:22px 20px;text-align:center;margin:0 0 16px}
 .next small{display:block;font-size:14px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
 .next .vs{font-size:34px;font-weight:700;text-transform:uppercase;line-height:1.1;overflow-wrap:anywhere}
@@ -820,7 +820,7 @@ function render(){
   const c = S.cfg;
   const setNo = S.sets[0]+S.sets[1]+1, legNo = S.legs[0]+S.legs[1]+1;
   $('#lvl').textContent = S.over ? 'Spiel beendet' : (c.sets>1 ? `Satz ${setNo} · Leg ${legNo}` : `Leg ${legNo}`);
-  $('#rules').textContent = (c.tm ? `Scheibe ${c.tm.board} · ${c.tm.label} · ` : '') + rulesText(c);
+  $('#rules').textContent = (c.tm ? `${bn(c.tm.board)} · ${c.tm.label} · ` : '') + rulesText(c);
   $('#undoBtn').disabled = !H.length || !!(c.tm && (c.tm.sent || c.tm.queued));
   $('#newBtn').innerHTML = c.tm ? '<svg class="i"><use href="#i-back"/></svg><span>Übersicht</span>' : '<svg class="i"><use href="#i-new"/></svg><span>Neues Spiel</span>';
   $('#newBtn').title = c.tm ? 'Zur Übersicht der Scheibe (das Spiel bleibt gespeichert)' : 'Neues Spiel einrichten';
@@ -1031,7 +1031,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-08.5';
+const APP_VERSION = '2026-12-08.6';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1056,6 +1056,10 @@ const STAGE_PL = {R16:'Achtelfinals', QF:'Viertelfinals', SF:'Halbfinals', F:'Fi
 const VIEWS = ['home','bview','plan','admin','setup','game','stats'];
 /* Besucheransicht (Link …/#besucher): nur Turnierplan lesen, kein Zurück zu Start, Zähler oder Admin */
 const VISITOR = /^#(besucher|live)$/i.test(location.hash);
+/* Scheibensponsoren: Scheibe 1 bis 8 in dieser Reihenfolge */
+const SPONSORS = ['Schmid Rüssli','Josef Koch','Romario & Fränzu','Massholzbau','Tripol Architekten','Ehemalige','Komeo','Zimmermann'];
+const bn = b => 'Scheibe ' + (SPONSORS[b-1] || b);                       // Text
+const bnh = b => bn(b).replace(/&/g,'&amp;').replace(/</g,'&lt;');         // HTML
 if(VISITOR) document.documentElement.classList.add('visitor');
 const lsGet = (k,d) => { try{ const v = JSON.parse(localStorage.getItem(k)); return v==null ? d : v; }catch(e){ return d; } };
 const lsSet = (k,v) => { try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
@@ -1188,11 +1192,11 @@ function scoreTxt(m){
   return '–';
 }
 function statusTxt(m){
-  if(m.status==='live') return 'Scheibe '+m.board+' · läuft';
-  if(m.status==='done') return 'Beendet' + (m.board ? ' · Scheibe '+m.board : '');
+  if(m.status==='live') return bnh(m.board)+' · läuft';
+  if(m.status==='done') return 'Beendet' + (m.board ? ' · '+bnh(m.board) : '');
   if(!m.released) return 'Nicht freigegeben';
   if(!m.team_a || !m.team_b) return 'Wartet auf Teams';
-  return m.plan_board ? 'Scheibe '+m.plan_board : 'Offen';
+  return m.plan_board ? bnh(m.plan_board) : 'Offen';
 }
 function standings(g){
   const ms = D.matches.filter(m=>m.stage==='G' && m.grp===g);
@@ -1281,12 +1285,12 @@ function pBoards(){
     const m = F.live[b];
     if(m){
       const nx = F.after[b];
-      h += `<div class="bcard live" data-id="${m.id}"><h3>Scheibe ${b}<span>Läuft seit ${hhmm(m.started_at)}</span></h3>
+      h += `<div class="bcard live" data-id="${m.id}"><h3>${bnh(b)}<span>Läuft seit ${hhmm(m.started_at)}</span></h3>
         <div class="vs">${esc(tn(m,'a'))} – ${esc(tn(m,'b'))}<i>${mLabel(m)}</i></div>${liveLine(m)}
         ${nx ? `<div class="nx">Danach: <b>${esc(tn(nx,'a'))} – ${esc(tn(nx,'b'))}</b></div>` : ''}</div>`;
     } else {
       const nx = F.res[b];
-      h += `<div class="bcard" ${nx ? `data-id="${nx.id}"` : ''}><h3>Scheibe ${b}<span>Frei</span></h3>
+      h += `<div class="bcard" ${nx ? `data-id="${nx.id}"` : ''}><h3>${bnh(b)}<span>Frei</span></h3>
         ${nx ? `<div class="rest">Als Nächstes</div><div class="vs">${esc(tn(nx,'a'))} – ${esc(tn(nx,'b'))}<i>${mLabel(nx)}</i></div>` : `<div class="free">Kein Spiel bereit</div>`}</div>`;
     }
   }
@@ -1338,7 +1342,7 @@ function renderHome(){
   $('#hStatus').innerHTML = syncState.ok===false ? '<span class="sync err">Keine Verbindung zum Server</span>'
     : !ms.length ? '' : done===ms.length ? 'Turnier beendet' : `Turnier läuft · ${live} ${live===1?'Spiel':'Spiele'} an den Scheiben · ${done} von ${ms.length} beendet`;
   $('#tCountSub').textContent = BD
-    ? `An Scheibe ${BD.board} die Turnierspiele zählen und die Resultate direkt senden`
+    ? `An ${bn(BD.board).replace('Scheibe','der Scheibe')} die Turnierspiele zählen und die Resultate direkt senden`
     : 'An einer Scheibe die Turnierspiele zählen und die Resultate direkt senden';
 }
 function showHome(){ if(VISITOR) return showPlan(); setHash(''); showView('home'); renderHome(); paintSync(); refresh(); }
@@ -1372,7 +1376,7 @@ function renderBoard(force){
     el.innerHTML = `<h1 class="title">Scheibe wählen</h1><p class="lead">An welcher Scheibe zählst du?</p>
       <form id="bdForm" class="grid2" autocomplete="off">
         ${BD ? `<p class="note err" style="grid-column:1/-1;margin:0">Der Zähler-Code wurde geändert. Bitte den neuen Code von der Turnierleitung eingeben.</p>` : ''}
-        <div class="f"><label for="bdNo">Scheibe</label><select id="bdNo">${Array.from({length:Math.max(n, BD ? BD.board : 0)},(_,i)=>`<option value="${i+1}" ${BD && BD.board===i+1 ? 'selected' : ''}>Scheibe ${i+1}</option>`).join('')}</select></div>
+        <div class="f"><label for="bdNo">Scheibe</label><select id="bdNo">${Array.from({length:Math.max(n, BD ? BD.board : 0)},(_,i)=>`<option value="${i+1}" ${BD && BD.board===i+1 ? 'selected' : ''}>${bnh(i+1)}</option>`).join('')}</select></div>
         <div class="f"><label for="bdCode">Zähler-Code <small>(von der Turnierleitung)</small></label><input id="bdCode" type="password" autocomplete="off"></div>
         <p class="note err hidden" id="bdErr" style="grid-column:1/-1;margin:0"></p>
         <button class="btn" style="grid-column:1/-1">Weiter <svg class="i"><use href="#i-play"/></svg></button>
@@ -1389,7 +1393,7 @@ function renderBoard(force){
   }
   const b = BD.board, tm = S && S.cfg.tm;
   const live = D.matches.find(m=>m.status==='live' && m.board===b);
-  let h = (syncState.ok===false ? `<p class="note err">Keine Verbindung zum Server. Prüfe das WLAN. Ein laufendes Spiel kannst du weiter zählen, das Resultat wird nachgesendet.</p>` : '') + `<div class="bnum num">${b}</div><div class="bsub">Scheibe</div>`;
+  let h = (syncState.ok===false ? `<p class="note err">Keine Verbindung zum Server. Prüfe das WLAN. Ein laufendes Spiel kannst du weiter zählen, das Resultat wird nachgesendet.</p>` : '') + `<div class="bnum num">${b}</div><div class="bsub">${bnh(b)}</div>`;
   if(bvMsg) h += `<p class="note ${bvMsg.err?'err':'ok'}">${esc(bvMsg.t)}</p>`;
   const q = lsGet(QKEY, []);
   if(q.length) h += `<p class="note err">${q.length===1 ? 'Ein Resultat ist' : q.length+' Resultate sind'} noch nicht übermittelt. Es wird automatisch gesendet, sobald die Verbindung wieder steht.</p>`;
@@ -1407,7 +1411,7 @@ function renderBoard(force){
     h += nx
       ? `<div class="next"><small>Nächstes Spiel · ${mLabel(nx)}</small><div class="vs">${esc(tn(nx,'a'))}<em>gegen</em>${esc(tn(nx,'b'))}</div><div class="mt">${fmtTxt(fmtOf(nx))}</div></div>
          <div class="actions"><button class="btn" id="bvClaim">Spiel übernehmen <svg class="i"><use href="#i-play"/></svg></button></div>`
-      : `<div class="next"><small>Nächstes Spiel</small><div class="vs" style="font-size:24px">${!D.config ? (syncState.ok===false ? 'Keine Verbindung zum Server' : 'Lädt …') : `An Scheibe ${b} ist im Moment kein Spiel bereit`}</div><div class="mt">${D.config ? esc(waitReason(b)) : ''}</div><div class="mt">Sobald ein Spiel für diese Scheibe bereit ist, erscheint es hier automatisch.</div></div>`;
+      : `<div class="next"><small>Nächstes Spiel</small><div class="vs" style="font-size:24px">${!D.config ? (syncState.ok===false ? 'Keine Verbindung zum Server' : 'Lädt …') : `An ${bnh(b).replace('Scheibe','der Scheibe')} ist im Moment kein Spiel bereit`}</div><div class="mt">${D.config ? esc(waitReason(b)) : ''}</div><div class="mt">Sobald ein Spiel für diese Scheibe bereit ist, erscheint es hier automatisch.</div></div>`;
   }
   h += `<p class="center" style="margin-top:18px"><button class="link" id="bvSwitch">Scheibe wechseln</button></p>`;
   el.innerHTML = h;
@@ -1481,7 +1485,7 @@ function setupMode(on, m){
   $('#tmGive').classList.toggle('hidden', !on);
   $('#teamsLeg').textContent = on ? 'Spielernamen' : 'Teams';
   $('#setupTitle').textContent = on ? 'Spiel bereit' : 'Dart-Zähler';
-  $('#setupLead').textContent = on ? `${SETUP_TM.label} · Scheibe ${SETUP_TM.board}` : 'Spiel einrichten';
+  $('#setupLead').textContent = on ? `${SETUP_TM.label} · ${bn(SETUP_TM.board)}` : 'Spiel einrichten';
   $('#n1lab').textContent = on ? $('#n1').value : 'Team 1';
   $('#n2lab').textContent = on ? $('#n2').value : 'Team 2';
   if(on){
@@ -1657,7 +1661,7 @@ function adSetup(){
       h += `<h2>Gruppen auslosen</h2><p>${D.teams.length} Teams sind erfasst. «Gruppen auslosen» verteilt sie zufällig auf ${GRPS.length} Gruppen. Danach kannst du jedes Team unten von Hand umteilen.</p>
         <div class="adm-row"><button class="btn" id="aDraw">Gruppen auslosen</button></div>`;
     } else {
-      h += `<h2>Spielplan erstellen</h2><p>Die Gruppen stehen. Kontrolliere sie unten und erstelle dann den Spielplan: jeder gegen jeden, Gruppe A an Scheibe 1, Gruppe B an Scheibe 2 usw. Jede Scheibe bekommt nur ihre eigenen Spiele. Die Reihenfolge ist je ein Spiel pro Gruppe (A bis H), dann wieder von vorne. Danach können die Zähler loslegen.</p>
+      h += `<h2>Spielplan erstellen</h2><p>Die Gruppen stehen. Kontrolliere sie unten und erstelle dann den Spielplan: jeder gegen jeden, Gruppe A an ${bnh(1)}, Gruppe B an ${bnh(2)} usw. Jede Scheibe bekommt nur ihre eigenen Spiele. Die Reihenfolge ist je ein Spiel pro Gruppe (A bis H), dann wieder von vorne. Danach können die Zähler loslegen.</p>
         <div class="adm-row"><button class="btn" id="aSched">Spielplan erstellen</button><button class="btn sec" id="aDraw">Neu auslosen</button></div>`;
     }
   } else if(st.step===2){
@@ -1836,7 +1840,7 @@ function openMatchStats(m, keep){
   const cell = (a,b,dir,dec) => { const win = dir && a!=null && a!==0 && (b==null || (a!==b && (dir>0 ? a>b : a<b))); return `<td class="${win?'win':''}">${fmt(a,dec)}</td>`; };
   const score = sets ? [m.sets_a, m.sets_b] : [m.legs_a, m.legs_b];
   let h = `<h2 class="title">${mLabel(m)}</h2>
-    <p class="info" style="margin:12px 0 0">${esc(fmtTxt(fmtOf(m)))}${m.finished_at ? ' · Ende '+hhmm(m.finished_at) : ''}${m.board ? ' · Scheibe '+m.board : ''}</p>
+    <p class="info" style="margin:12px 0 0">${esc(fmtTxt(fmtOf(m)))}${m.finished_at ? ' · Ende '+hhmm(m.finished_at) : ''}${m.board ? ' · '+bnh(m.board) : ''}</p>
     <table class="cmp num"><thead><tr><th>${esc(tn(m,'a'))}</th><th class="mid">${score[0]} : ${score[1]}<br>${sets?'Sätze':'Legs'}</th><th>${esc(tn(m,'b'))}</th></tr></thead><tbody>`;
   if(sets) h += `<tr>${cell(m.legs_a,m.legs_b,1)}<td class="lab">Legs gewonnen</td>${cell(m.legs_b,m.legs_a,1)}</tr>`;
   rows.forEach(([lab,k,dir,dec])=>{ h += `<tr>${cell(T[0][k],T[1][k],dir,dec)}<td class="lab">${lab}</td>${cell(T[1][k],T[0][k],dir,dec)}</tr>`; });
@@ -1884,7 +1888,7 @@ async function openMatchDlg(id){
       <b>${esc(tn(m,'b'))}</b>${sets ? inp('dSb','sets_b',9) : '<span></span>'}${inp('dLb','legs_b',40)}
     </div>
     <div class="grid2" style="text-align:left">
-      <div class="f"><label for="dBoard">Scheibe</label><select id="dBoard"><option value="">Beliebig (erste freie Scheibe)</option>${Array.from({length:nb},(_,i)=>`<option value="${i+1}" ${m.plan_board===i+1?'selected':''}>Scheibe ${i+1}</option>`).join('')}</select></div>
+      <div class="f"><label for="dBoard">Scheibe</label><select id="dBoard"><option value="">Beliebig (erste freie Scheibe)</option>${Array.from({length:nb},(_,i)=>`<option value="${i+1}" ${m.plan_board===i+1?'selected':''}>${bnh(i+1)}</option>`).join('')}</select></div>
       <div class="f"><span class="lab">Freigabe</span><label class="check" style="height:50px;margin:0"><input type="checkbox" id="dRel" ${m.released?'checked':''}> Freigegeben</label></div>
     </div>
     <p class="err" id="dErr" role="alert"></p>
@@ -1898,7 +1902,7 @@ async function openMatchDlg(id){
   };
   $('#dCancel').onclick = closeDlg;
   $('#dReset').onclick = () => {
-    if(!confirm(m.status==='live' ? `Das Spiel läuft gerade an Scheibe ${m.board}. Trotzdem zurücksetzen? Der Zähler kann dann kein Resultat mehr senden.` : 'Resultat löschen und Spiel wieder öffnen?')) return;
+    if(!confirm(m.status==='live' ? `Das Spiel läuft gerade an: ${bn(m.board)}. Trotzdem zurücksetzen? Der Zähler kann dann kein Resultat mehr senden.` : 'Resultat löschen und Spiel wieder öffnen?')) return;
     saveM({status:'open', board:null, sets_a:null, sets_b:null, legs_a:null, legs_b:null, winner:null, started_at:null, finished_at:null, live:null});
   };
   $('#dSave').onclick = () => {
