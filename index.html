@@ -313,6 +313,13 @@ table.tab{width:100%;border-collapse:collapse;table-layout:fixed}
 .mrow.live .s{color:var(--accent);font-weight:700}
 .mrow.done .a:not(.w),.mrow.done .b:not(.w){color:var(--navy-60)}
 .adm .mrow,.adm .km{cursor:pointer}
+.pubplan .mrow.done,.pubplan .km.done{cursor:pointer}
+.pubplan .mrow.done:hover,.pubplan .km.done:hover{background:var(--navy-05);box-shadow:inset 0 0 0 1px var(--gold)}
+.dlg .cmp{margin:14px auto 8px}
+.dlg .cmp thead th{font-size:20px;width:34%}
+.dlg .cmp td{font-size:21px}
+.dlg .pl{font-size:15px;color:var(--muted);margin:0}
+.dlg .nostat{font-size:18px;color:var(--muted);margin:18px 0}
 .adm .mrow:hover,.adm .km:hover{background:var(--navy-05);box-shadow:inset 0 0 0 1px var(--gold)}
 /* K.o. */
 .bracket{display:grid;grid-template-columns:repeat(4,minmax(210px,1fr));gap:20px;overflow-x:auto}
@@ -1012,7 +1019,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-08.3';
+const APP_VERSION = '2026-12-08.4';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1235,7 +1242,8 @@ function planBody(tab, adm){
   if(!D.matches.length && !adm && D.teams.some(t=>t.grp)) return `<h2 class="h2">Gruppen</h2><div class="tgroups">` + usedGroups().map(g=>`<div class="tg"><h4>Gruppe ${g} <span>${D.teams.filter(t=>t.grp===g).length}</span></h4>${D.teams.filter(t=>t.grp===g).sort((x,y)=>x.name.localeCompare(y.name,'de')).map(t=>`<div><span>${esc(t.name)}</span></div>`).join('')}</div>`).join('') + `</div><p class="hint">Der Spielplan folgt. Sobald er steht, erscheinen hier die Spiele, Live-Resultate und die K.o.-Phase.</p>`;
   if(!D.matches.length) return `<p class="empty">Der Spielplan ist noch nicht erstellt.${adm ? ' Unter «Einrichten» die Teams erfassen, auslosen und den Spielplan erstellen.' : ''}</p>`;
   const f = {boards:pBoards, groups:pGroups, ko:pKo, all:pAll}[tab] || pBoards;
-  return offlineNote() + `<div class="${adm?'adm':''}">${f()}</div>`;
+  const tip = !adm && D.matches.some(m=>m.status==='done') ? `<p class="hint">Beendete Spiele antippen für die Statistik.</p>` : '';
+  return offlineNote() + tip + `<div class="${adm?'adm':'pubplan'}">${f()}</div>`;
 }
 const offlineNote = () => syncState.ok===false ? `<p class="note err">Keine Verbindung zum Server. Prüfe das WLAN. Angezeigt wird der Stand von ${new Date(syncState.at||Date.now()).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})} Uhr.</p>` : '';
 function progress(){
@@ -1294,7 +1302,7 @@ function pGroups(){
 }
 function kmBox(m){
   const line = (s, w) => `<div class="t ${w?'w':''} ${hasT(m,s)?'':'tbd'}"><span>${esc(tn(m,s))}</span><b class="num">${sideScore(m,s)}</b></div>`;
-  const cls = m.status==='live' ? 'live' : (m.status==='open' && !m.released) ? 'hold' : '';
+  const cls = m.status==='live' ? 'live' : m.status==='done' ? 'done' : (m.status==='open' && !m.released) ? 'hold' : '';
   return `<div class="km ${cls}" data-id="${m.id}">${line('a',winA(m))}${line('b',winB(m))}<div class="s">${statusTxt(m)}</div></div>`;
 }
 function pKo(){
@@ -1794,6 +1802,35 @@ function bindAdSetup(){
     if(!confirm('Alle Teams löschen?')) return;
     act(()=>api('/rest/v1/teams?id=gt.0', {method:'DELETE'}), 'Teams gelöscht.');
   });
+}
+
+/* Statistik eines beendeten Spiels (Turnierplan, für alle) */
+$('#plBody').addEventListener('click', e => {
+  const el = e.target.closest('.pubplan [data-id]'); if(!el) return;
+  const m = D.matches.find(x=>x.id===+el.dataset.id);
+  if(m && m.status==='done') openMatchStats(m);
+});
+function openMatchStats(m){
+  const sets = useSets(m), st = m.stats && m.stats.teams, pl = (m.stats && m.stats.players) || [[],[]];
+  const T = st ? st : null;
+  const rows = T ? [
+    ['Ø 3 Darts','avg',1,1],['Ø erste 9 Darts','f9',1,1],['180','c180',1],['140–179','c140',1],['100–139','c100',1],
+    ['Höchste Aufnahme','best',1],['Höchster Checkout','hi',1],['Kürzestes Leg (Darts)','short',-1],['Darts geworfen','darts',0]
+  ] : [];
+  const cell = (a,b,dir,dec) => { const win = dir && a!=null && a!==0 && (b==null || (a!==b && (dir>0 ? a>b : a<b))); return `<td class="${win?'win':''}">${fmt(a,dec)}</td>`; };
+  const score = sets ? [m.sets_a, m.sets_b] : [m.legs_a, m.legs_b];
+  let h = `<h2 class="title">${mLabel(m)}</h2>
+    <p class="info" style="margin:12px 0 0">${esc(fmtTxt(fmtOf(m)))}${m.finished_at ? ' · Ende '+hhmm(m.finished_at) : ''}${m.board ? ' · Scheibe '+m.board : ''}</p>
+    <table class="cmp num"><thead><tr><th>${esc(tn(m,'a'))}</th><th class="mid">${score[0]} : ${score[1]}<br>${sets?'Sätze':'Legs'}</th><th>${esc(tn(m,'b'))}</th></tr></thead><tbody>`;
+  if(sets) h += `<tr>${cell(m.legs_a,m.legs_b,1)}<td class="lab">Legs gewonnen</td>${cell(m.legs_b,m.legs_a,1)}</tr>`;
+  rows.forEach(([lab,k,dir,dec])=>{ h += `<tr>${cell(T[0][k],T[1][k],dir,dec)}<td class="lab">${lab}</td>${cell(T[1][k],T[0][k],dir,dec)}</tr>`; });
+  h += `</tbody></table>`;
+  if(!T) h += `<p class="nostat">Für dieses Spiel liegt keine Statistik vor.</p>`;
+  if(pl[0].length || pl[1].length) h += `<p class="pl">${pl.map((p,i)=>p.length ? esc(tn(m,i?'b':'a'))+': '+p.map(esc).join(' &amp; ') : '').filter(Boolean).join(' · ')}</p>`;
+  h += `<div class="btns" style="grid-template-columns:1fr;margin-top:20px"><button class="btn" id="msClose">Schliessen</button></div>`;
+  $('#acard').innerHTML = h;
+  $('#amodal').classList.remove('hidden');
+  $('#msClose').onclick = closeDlg;
 }
 
 /* Spiel bearbeiten (Admin) */
