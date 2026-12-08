@@ -1012,7 +1012,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-08.1';
+const APP_VERSION = '2026-12-08.2';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1635,7 +1635,7 @@ function adSetup(){
       h += `<h2>Gruppen auslosen</h2><p>${D.teams.length} Teams sind erfasst. «Gruppen auslosen» verteilt sie zufällig auf ${GRPS.length} Gruppen. Danach kannst du jedes Team unten von Hand umteilen.</p>
         <div class="adm-row"><button class="btn" id="aDraw">Gruppen auslosen</button></div>`;
     } else {
-      h += `<h2>Spielplan erstellen</h2><p>Die Gruppen stehen. Kontrolliere sie unten und erstelle dann den Spielplan: jeder gegen jeden, Gruppe A an Scheibe 1, Gruppe B an Scheibe 2 usw. Jede Scheibe bekommt nur ihre eigenen Spiele. Danach können die Zähler loslegen.</p>
+      h += `<h2>Spielplan erstellen</h2><p>Die Gruppen stehen. Kontrolliere sie unten und erstelle dann den Spielplan: jeder gegen jeden, Gruppe A an Scheibe 1, Gruppe B an Scheibe 2 usw. Jede Scheibe bekommt nur ihre eigenen Spiele. Die Reihenfolge ist je ein Spiel pro Gruppe (A bis H), dann wieder von vorne. Danach können die Zähler loslegen.</p>
         <div class="adm-row"><button class="btn" id="aSched">Spielplan erstellen</button><button class="btn sec" id="aDraw">Neu auslosen</button></div>`;
     }
   } else if(st.step===2){
@@ -1759,7 +1759,8 @@ function bindAdSetup(){
       const rows = [], nb = boardsN();
       GRPS.forEach((g,gi)=>{
         const ids = D.teams.filter(t=>t.grp===g).sort((a,b)=>(a.pos==null?99:a.pos)-(b.pos==null?99:b.pos) || a.id-b.id).map(t=>t.id);
-        rr(ids).forEach((P,r)=>P.forEach(([x,y],k)=>rows.push({stage:'G', grp:g, round:r+1, seq:r*1000+gi*10+k, team_a:x, team_b:y, plan_board:(gi % nb)+1, released:true})));
+        let n = 0; // Spiel-Nr. innerhalb der Gruppe: Reihenfolge A1, B1 … H1, A2, B2 … H2 …
+        rr(ids).forEach((P,r)=>P.forEach(([x,y])=>{ rows.push({stage:'G', grp:g, round:r+1, seq:n*100+gi, team_a:x, team_b:y, plan_board:(gi % nb)+1, released:true}); n++; }));
       });
       await api('/rest/v1/matches', {method:'POST', body:rows});
     }, 'Spielplan erstellt. Die Zähler können jetzt die Spiele übernehmen.');
