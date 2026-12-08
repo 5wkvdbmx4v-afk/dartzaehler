@@ -1012,7 +1012,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-08.2';
+const APP_VERSION = '2026-12-08.3';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1290,7 +1290,7 @@ function pGroups(){
       </tbody></table>
       <details class="gm" data-g="${g}" ${openG.has(g)?'open':''}><summary>Spiele <span>${st.ms.filter(m=>m.status==='done').length} von ${st.ms.length} gespielt${st.ms.some(m=>m.status==='live') ? ' · '+st.ms.filter(m=>m.status==='live').length+' läuft' : ''}${st.done ? ' · abgeschlossen' : ''}</span></summary>
       <ul class="mlist">${st.ms.map(m=>mrow(m,false)).join('')}</ul></details></section>`;
-  }).join('') + `</div><p class="hint">Sieg = 2 Punkte. Bei Punktgleichheit entscheidet die Leg-Differenz, dann die Anzahl gewonnener Legs, dann die Direktbegegnung. Die ersten zwei jeder Gruppe (gelb markiert) kommen in die K.o.-Phase.</p>`;
+  }).join('') + `</div>`;
 }
 function kmBox(m){
   const line = (s, w) => `<div class="t ${w?'w':''} ${hasT(m,s)?'':'tbd'}"><span>${esc(tn(m,s))}</span><b class="num">${sideScore(m,s)}</b></div>`;
