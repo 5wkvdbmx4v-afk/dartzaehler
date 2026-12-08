@@ -295,6 +295,7 @@ table.tab{width:100%;border-collapse:collapse;table-layout:fixed}
 .tab th{font-size:13px;text-transform:uppercase;color:var(--muted);font-weight:700;border-bottom:1px solid var(--navy-30)}
 .tab td{font-size:18px}
 .tab .c1{width:26px;text-align:left;color:var(--muted)}
+.tab .why{display:block;font-size:12px;font-weight:400;color:var(--accent);text-transform:uppercase;letter-spacing:.02em;white-space:normal}
 .tab .c2{text-align:left;font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .tab th.c2{font-weight:700}
 .tab .cn{width:34px}
@@ -815,7 +816,7 @@ function checkout(r, left){
 
 /* ---------- Rendering Spiel ---------- */
 function avg(p){ return S.cnt[p] ? (S.pts[p]/S.cnt[p]*3).toFixed(1) : '–'; }
-function rulesText(c){ return `${c.start} · ${c.sets>1 ? 'Erster auf '+c.sets+' Sätze · ' : ''}Erster auf ${c.legs} ${c.legs===1?'Leg':'Legs'} · ${c.dout?'Double-Out':'Straight-Out'}`; }
+function rulesText(c){ return `${c.start} · ${c.sets>1 ? 'Erster auf '+c.sets+' Sätze · ' : ''}Erster auf ${c.legs} ${c.legs===1?'Leg':'Legs'} · ${c.dout?'Double-Out':'Single-Out'}`; }
 function render(){
   if(!S) return;
   const c = S.cfg;
@@ -1032,7 +1033,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-08.10';
+const APP_VERSION = '2026-12-09.1';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1052,8 +1053,8 @@ const SB_KEY = 'sb_publishable_RVD0ycrhKFvfJFk0rpDuLQ_AjI6WCCA';
 const BKEY = 'dart-zaehler-scheibe-v1', AKEY = 'dart-zaehler-admin-v1', QKEY = 'dart-zaehler-queue-v1';
 const GRPS = 'ABCDEFGH'.split('');
 const STAGES = ['R16','QF','SF','F'];
-const STAGE = {G:'Gruppe', R16:'Achtelfinal', QF:'Viertelfinal', SF:'Halbfinal', F:'Final'};
-const STAGE_PL = {R16:'Achtelfinals', QF:'Viertelfinals', SF:'Halbfinals', F:'Final'};
+const STAGE = {G:'Gruppe', R16:'Achtelfinal', QF:'Viertelfinal', SF:'Halbfinal', P3:'Kleines Finale', F:'Final'};
+const STAGE_PL = {R16:'Achtelfinals', QF:'Viertelfinals', SF:'Halbfinals', P3:'Kleines Finale', F:'Final'};
 const VIEWS = ['home','bview','plan','admin','setup','game','stats'];
 /* Besucheransicht (Link …/#besucher): nur Turnierplan lesen, kein Zurück zu Start, Zähler oder Admin */
 const VISITOR = /^#(besucher|live)$/i.test(location.hash);
@@ -1134,7 +1135,7 @@ function refresh(){
     try{
       const [c,t,m] = await Promise.all([
         api('/rest/v1/config?select=*'),
-        api('/rest/v1/teams?select=id,name,grp,pos&order=grp.asc.nullslast,pos.asc,id.asc'),
+        api('/rest/v1/teams?select=id,name,grp,pos,tb&order=grp.asc.nullslast,pos.asc,id.asc'),
         api('/rest/v1/matches?select=*&order=seq.asc,id.asc')
       ]);
       D = {config:c[0] || null, teams:t, matches:m};
@@ -1175,9 +1176,15 @@ const hasT = (m,s) => !!team(m['team_'+s]);
 const tn = (m,s) => { const t = team(m['team_'+s]); return t ? t.name : (m['src_'+s] || 'Noch offen'); };
 const boardsN = () => (D.config && D.config.boards) || 8;
 const DEF_FMT = {start:501, sets:1, legs:2, dout:true};
-const fmtOf = m => (D.config && (m.stage==='G' ? D.config.group_fmt : D.config.ko_fmt)) || DEF_FMT;
-const fmtTxt = f => `${f.start} · ${f.sets>1 ? 'Erster auf '+f.sets+' Sätze à ' : 'Erster auf '}${f.legs} ${f.legs===1?'Leg':'Legs'} · ${f.dout?'Double-Out':'Straight-Out'}`;
-const mLabel = m => m.stage==='G' ? 'Gruppe '+m.grp : STAGE[m.stage] + (m.stage==='F' ? '' : ' '+m.slot);
+const fmtOf = m => {
+  const c = D.config; if(!c) return DEF_FMT;
+  if(m.stage==='G') return c.group_fmt || DEF_FMT;
+  const k = c.ko_fmt || DEF_FMT;
+  const legs = (m.stage==='SF' || m.stage==='P3') ? (k.sf_legs || 3) : m.stage==='F' ? (k.f_legs || 5) : k.legs;
+  return Object.assign({}, k, {legs});
+};
+const fmtTxt = f => `${f.start} · ${f.sets>1 ? 'Erster auf '+f.sets+' Sätze à ' : 'Erster auf '}${f.legs} ${f.legs===1?'Leg':'Legs'} · ${f.dout?'Double-Out':'Single-Out'}`;
+const mLabel = m => m.stage==='G' ? 'Gruppe '+m.grp : STAGE[m.stage] + (m.stage==='F' || m.stage==='P3' ? '' : ' '+m.slot);
 const hhmm = ts => ts ? new Date(ts).toLocaleTimeString('de-CH', {hour:'2-digit', minute:'2-digit'}) : '';
 const useSets = m => fmtOf(m).sets > 1;
 const winA = m => m.status==='done' && m.winner!=null && m.winner===m.team_a;
@@ -1210,23 +1217,55 @@ function teamAvg(id){
   });
   return n ? pts / n * 3 : null;
 }
+// Rangierung nach Reglement: Sieg = 3 Punkte. Bei Punktgleichheit der Reihe nach:
+// 1. Direktbegegnung (Mini-Tabelle der punktgleichen Teams), 2. Legdifferenz, 3. gewonnene Legs,
+// 4. höchstes Finish, 5. Bullwurf (von der Turnierleitung eingetragen, teams.tb: 1 = bester Rang)
+const PTS_WIN = 3;
 function standings(g){
   const ms = D.matches.filter(m=>m.stage==='G' && m.grp===g);
   const R = new Map();
-  D.teams.filter(t=>t.grp===g).forEach(t=>R.set(t.id, {t, sp:0, s:0, n:0, lf:0, la:0, p:0, avg:teamAvg(t.id)}));
+  D.teams.filter(t=>t.grp===g).forEach(t=>R.set(t.id, {t, sp:0, s:0, n:0, lf:0, la:0, p:0, hi:null, tb:t.tb==null ? null : t.tb, why:null, open:false}));
   ms.forEach(m=>{
     if(m.status!=='done') return;
     const A = R.get(m.team_a), B = R.get(m.team_b); if(!A || !B) return;
     A.sp++; B.sp++;
     A.lf += m.legs_a||0; A.la += m.legs_b||0; B.lf += m.legs_b||0; B.la += m.legs_a||0;
-    if(m.winner===m.team_a){ A.s++; B.n++; A.p += 2; } else { B.s++; A.n++; B.p += 2; }
+    if(m.winner===m.team_a){ A.s++; B.n++; A.p += PTS_WIN; } else { B.s++; A.n++; B.p += PTS_WIN; }
+    const st = m.stats && m.stats.teams;
+    if(st) [[A,0],[B,1]].forEach(([X,i])=>{ const h = st[i] && st[i].hi; if(h && (X.hi==null || h>X.hi)) X.hi = h; });
   });
-  const h2h = (a,b) => {
-    const m = ms.find(m=>m.status==='done' && ((m.team_a===a.t.id && m.team_b===b.t.id) || (m.team_a===b.t.id && m.team_b===a.t.id)));
-    return m ? (m.winner===a.t.id ? -1 : 1) : 0;
+  const CRIT = [
+    ['Legdifferenz', r=>r.lf-r.la],
+    ['Gewonnene Legs', r=>r.lf],
+    ['Höchstes Finish', r=>r.hi==null ? -1 : r.hi],
+    ['Bullwurf', r=>r.tb==null ? -1e9 : -r.tb]
+  ];
+  const split = (block, key) => {            // nach Wert gruppieren, absteigend
+    const m = new Map(); block.forEach(r=>{ const k = key(r); if(!m.has(k)) m.set(k, []); m.get(k).push(r); });
+    return [...m.entries()].sort((a,b)=>b[0]-a[0]).map(e=>e[1]);
   };
-  const rows = [...R.values()].sort((a,b)=> b.p-a.p || (b.avg??-1)-(a.avg??-1) || (b.lf-b.la)-(a.lf-a.la) || b.lf-a.lf || h2h(a,b) || a.t.name.localeCompare(b.t.name,'de'));
-  return {rows, ms, done: ms.length>0 && ms.every(m=>m.status==='done')};
+  const rank = (block, from, fresh) => {
+    if(block.length<2) return block;
+    let out = [];
+    if(from===0){                             // 1. Direktbegegnung
+      const ids = new Set(block.map(r=>r.t.id)), hp = new Map(block.map(r=>[r.t.id,0]));
+      ms.forEach(m=>{ if(m.status==='done' && ids.has(m.team_a) && ids.has(m.team_b) && m.winner) hp.set(m.winner, (hp.get(m.winner)||0)+PTS_WIN); });
+      const parts = split(block, r=>hp.get(r.t.id));
+      if(parts.length>1){ parts.forEach((p,i)=>{ const o = rank(p, 0); if(i>0 && o[0] && !o[0].why) o[0].why = 'Direktbegegnung'; out = out.concat(o); }); return out; }
+      return rank(block, 1);
+    }
+    const [lab, key] = CRIT[from-1] || [];
+    if(!key){ block.sort((a,b)=>a.t.name.localeCompare(b.t.name,'de')); const ob = block.map(r=>r.t.id).join(); block.forEach(r=>{ r.open = true; r.ob = ob; }); return block; }
+    const parts = split(block, key);
+    if(parts.length===1) return rank(block, from+1);
+    parts.forEach((p,i)=>{ const o = rank(p, from+1); if(i>0 && o[0] && !o[0].why) o[0].why = lab; out = out.concat(o); });
+    return out;
+  };
+  const byP = split([...R.values()], r=>r.p);
+  const rows = byP.flatMap(b=>rank(b, 0));
+  // Gleichstand, der nach den vier ersten Kriterien offen bleibt: Bullwurf nötig (nur wenn alle Spiele der Gruppe fertig)
+  const done = ms.length>0 && ms.every(m=>m.status==='done');
+  return {rows, ms, done};
 }
 const usedGroups = () => GRPS.filter(g=>D.teams.some(t=>t.grp===g));
 
@@ -1271,7 +1310,7 @@ function planBody(tab, adm){
   if(!D.matches.length) return `<p class="empty">Der Spielplan ist noch nicht erstellt.${adm ? ' Unter «Einrichten» die Teams erfassen, auslosen und den Spielplan erstellen.' : ''}</p>`;
   const f = {boards:pBoards, groups:pGroups, ko:pKo, all:pAll}[tab] || pBoards;
   const tip = !adm && D.matches.some(m=>m.status==='done') ? `<p class="hint">Beendete Spiele antippen für die Statistik.</p>` : '';
-  return offlineNote() + tip + `<div class="${adm?'adm':'pubplan'}">${f()}</div>`;
+  return offlineNote() + tip + `<div class="${adm?'adm':'pubplan'}">${f(adm)}</div>`;
 }
 const offlineNote = () => syncState.ok===false ? `<p class="note err">Keine Verbindung zum Server. Prüfe das WLAN. Angezeigt wird der Stand von ${new Date(syncState.at||Date.now()).toLocaleTimeString('de-CH',{hour:'2-digit',minute:'2-digit'})} Uhr.</p>` : '';
 function progress(){
@@ -1317,13 +1356,16 @@ function pBoards(){
 }
 const openG = new Set();
 document.addEventListener('toggle', e => { const d = e.target; if(d.matches && d.matches('details.gm')) d.open ? openG.add(d.dataset.g) : openG.delete(d.dataset.g); }, true);
-function pGroups(){
-  return `<div class="groups">` + usedGroups().map(g=>{
+function pGroups(adm){
+  const hint = `<p class="hint" style="margin:0 0 14px">Sieg = 3 Punkte. Bei Punktgleichheit entscheiden der Reihe nach: 1. Direktbegegnung, 2. Legdifferenz, 3. gewonnene Legs, 4. höchstes Finish, 5. Bullwurf. Die ersten zwei jeder Gruppe (gelb markiert) kommen in die K.o.-Phase.</p>`;
+  return hint + `<div class="groups">` + usedGroups().map(g=>{
     const st = standings(g);
+    const openRows = st.rows.filter(r=>r.open && st.done);
+    const bull = adm && openRows.length ? `<div class="note" style="margin:10px 0"><b>Bullwurf nötig</b> (sonst nicht zu entscheiden): ${[...new Set(openRows.map(r=>r.ob))].map(ob=>`<div style="margin-top:6px">${ob.split(',').map(id=>{ const t = team(+id), n = ob.split(',').length; return `<label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px">${esc(t.name)} <select data-tb="${t.id}" aria-label="Bullwurf-Rang ${esc(t.name)}"><option value="">–</option>${Array.from({length:n},(_,i)=>`<option value="${i+1}" ${t.tb===i+1?'selected':''}>${i+1}.</option>`).join('')}</select></label>`; }).join('')}</div>`).join('')}</div>` : '';
     return `<section class="gbox"><h2 class="title">Gruppe ${g}</h2>
-      <table class="tab num"><thead><tr><th class="c1">#</th><th class="c2">Team</th><th class="cn">Sp</th><th class="cn xs">S</th><th class="cn xs">N</th><th class="cl xs">Legs</th><th class="cn">+/–</th><th class="cn">Ø</th><th class="cp">Pkt</th></tr></thead><tbody>
-      ${st.rows.map((r,i)=>`<tr class="${i<2?'q':''}"><td class="c1">${i+1}</td><td class="c2">${esc(r.t.name)}</td><td class="cn">${r.sp}</td><td class="cn xs">${r.s}</td><td class="cn xs">${r.n}</td><td class="cl xs">${r.lf}:${r.la}</td><td class="cn">${r.lf-r.la>0?'+':''}${r.lf-r.la}</td><td class="cn">${r.avg==null ? '–' : r.avg.toFixed(1)}</td><td class="cp">${r.p}</td></tr>`).join('')}
-      </tbody></table>
+      <table class="tab num"><thead><tr><th class="c1">#</th><th class="c2">Team</th><th class="cn">Sp</th><th class="cn xs">S</th><th class="cn xs">N</th><th class="cl xs">Legs</th><th class="cn">+/–</th><th class="cn" title="Höchstes Finish">Hi</th><th class="cp">Pkt</th></tr></thead><tbody>
+      ${st.rows.map((r,i)=>`<tr class="${i<2?'q':''}"><td class="c1">${i+1}</td><td class="c2">${esc(r.t.name)}${r.why ? `<small class="why">Gleichstand: ${r.why}</small>` : r.open && st.done ? `<small class="why">Gleichstand: Bullwurf offen</small>` : ''}</td><td class="cn">${r.sp}</td><td class="cn xs">${r.s}</td><td class="cn xs">${r.n}</td><td class="cl xs">${r.lf}:${r.la}</td><td class="cn">${r.lf-r.la>0?'+':''}${r.lf-r.la}</td><td class="cn">${r.hi==null ? '–' : r.hi}</td><td class="cp">${r.p}</td></tr>`).join('')}
+      </tbody></table>${bull}
       <details class="gm" data-g="${g}" ${openG.has(g)?'open':''}><summary>Spiele <span>${st.ms.filter(m=>m.status==='done').length} von ${st.ms.length} gespielt${st.ms.some(m=>m.status==='live') ? ' · '+st.ms.filter(m=>m.status==='live').length+' läuft' : ''}${st.done ? ' · abgeschlossen' : ''}</span></summary>
       <ul class="mlist">${st.ms.map(m=>mrow(m,false)).join('')}</ul></details></section>`;
   }).join('') + `</div>`;
@@ -1338,7 +1380,8 @@ function pKo(){
   if(!ko.length) return `<p class="empty">Die K.o.-Phase wird erstellt, sobald alle Gruppenspiele beendet sind.</p>`;
   return `<div class="bracket">` + STAGES.map(st=>{
     const ms = ko.filter(m=>m.stage===st).sort((a,b)=>a.slot-b.slot);
-    return `<div class="bcol"><h3>${STAGE_PL[st]}</h3><div class="ms">${ms.map(kmBox).join('')}</div></div>`;
+    const p3 = st==='F' ? ko.filter(m=>m.stage==='P3') : [];
+    return `<div class="bcol"><h3>${STAGE_PL[st]}</h3><div class="ms">${ms.map(kmBox).join('')}</div>${p3.length ? `<h3 style="margin-top:22px">${STAGE_PL.P3}</h3><div class="ms">${p3.map(kmBox).join('')}</div>` : ''}</div>`;
   }).join('') + `</div>`;
 }
 function pAll(){
@@ -1531,6 +1574,7 @@ async function sendResult(){
   const lt = [0,1].map(p=>S.lw.filter(w=>w.p===p).length);
   const r1 = v => v==null ? null : Math.round(v*100)/100;
   const stats = {teams:[0,1].map(t=>{ const c = calc(t,-1); return {avg:r1(c.avg), f9:r1(c.f9), c180:c.c180, c140:c.c140, c100:c.c100, hi:c.hi, best:c.best, short:c.short, darts:c.darts}; }), players:S.cfg.plRaw,
+    first:S.cfg.first, legs:S.lw.map(w=>{ const o = S.vl.find(v=>v.out && v.p===w.p && v.leg===w.leg); return [w.p, w.n, o ? o.pts : null]; }),
     hm:[0,1].map(t=>cntOf(t,-1)), hmp:[0,1].map(t=>nPl(t)>1 ? S.cfg.players[t].map((n,i)=>cntOf(t,i)) : null)};
   const body = {p_code:BD.code, p_board:tm.board, p_match:tm.id, p_sets_a:S.sets[0], p_sets_b:S.sets[1], p_legs_a:lt[0], p_legs_b:lt[1], p_stats:stats};
   tm.sending = true; tm.err = ''; rerenderTm();
@@ -1585,6 +1629,10 @@ async function checkAdmin(){
   if(curView()==='admin') renderAdmin(!adDirty);
 }
 $('#adTabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; adTab = b.dataset.t; adDirty = false; adMsg = null; renderAdmin(true); };
+$('#adBody').addEventListener('change', e => {
+  const sel = e.target.closest('select[data-tb]'); if(!sel || !isAdm) return;
+  act(()=>api('/rest/v1/teams?id=eq.'+sel.dataset.tb, {method:'PATCH', body:{tb: sel.value ? +sel.value : null}}), 'Bullwurf-Rang gespeichert.');
+});
 $('#adBody').addEventListener('click', e => {
   if(adForm() || !isAdm) return;
   const el = e.target.closest('[data-id]'); if(el) openMatchDlg(+el.dataset.id);
@@ -1643,7 +1691,7 @@ function adState(){
   let step = 0;
   if(!gm.length) step = D.teams.length >= 2*GRPS.length ? 1 : 0;
   else if(!ko.length) step = 2;
-  else step = fin && fin.status==='done' ? 4 : 3;
+  else step = fin && fin.status==='done' && ko.every(m=>m.stage!=='P3' || m.status==='done') ? 4 : 3;
   return {gm, ko, fin, grouped, step};
 }
 const progBar = (done, tot) => `<div class="prog num"><span><b>${done}</b> von ${tot} Spielen beendet</span><div class="b"><i style="width:${tot ? done/tot*100 : 0}%"></i></div></div>`;
@@ -1688,10 +1736,10 @@ function adSetup(){
   } else if(st.step===3){
     const nextSt = STAGES.find(s=>st.ko.some(m=>m.stage===s && !m.released));
     const cur = [...STAGES].reverse().find(s=>st.ko.some(m=>m.stage===s && m.released));
-    const curMs = st.ko.filter(m=>m.stage===cur), curLeft = curMs.filter(m=>m.status!=='done').length;
+    const curMs = st.ko.filter(m=>m.stage===cur || (cur==='F' && m.stage==='P3')), curLeft = curMs.filter(m=>m.status!=='done').length;
     if(nextSt && (!cur || !curLeft)){
       h += `<h2>${STAGE_PL[nextSt]} freigeben</h2><p>${cur ? `Die ${STAGE_PL[cur]} sind fertig. ` : ''}Sobald du freigibst, erscheinen die ${STAGE_PL[nextSt]} bei den Zählern.</p>
-        <p class="hint" style="margin:-6px 0 14px">Verteilung auf die Scheiben: ${nextSt==='R16' ? 'Achtelfinal 1 an Scheibe 1, Achtelfinal 2 an Scheibe 2 usw.' : nextSt==='QF' ? 'Viertelfinals an den Scheiben 1, 3, 5 und 7.' : nextSt==='SF' ? 'Halbfinals an den Scheiben 1 und 5.' : 'Final an Scheibe 1.'} Ändern kannst du das, indem du im Reiter «K.o.-Phase» auf ein Spiel klickst.</p>
+        <p class="hint" style="margin:-6px 0 14px">Verteilung auf die Scheiben: ${nextSt==='R16' ? 'Achtelfinal 1 an Scheibe 1, Achtelfinal 2 an Scheibe 2 usw.' : nextSt==='QF' ? 'Viertelfinals an den Scheiben 1, 3, 5 und 7.' : nextSt==='SF' ? 'Halbfinals an den Scheiben 1 und 5.' : 'Final an Scheibe 1, kleines Finale an Scheibe 2 (beide werden zusammen freigegeben).'} Ändern kannst du das, indem du im Reiter «K.o.-Phase» auf ein Spiel klickst.</p>
         <div class="adm-row"><button class="btn" data-rel="${nextSt}">${STAGE_PL[nextSt]} freigeben</button><button class="btn sec" data-go="ko">K.o.-Baum ansehen</button></div>`;
     } else {
       h += `<h2>${STAGE_PL[cur]} laufen</h2><p>Noch ${curLeft} von ${curMs.length} ${curMs.length===1?'Spiel':'Spielen'} offen. ${nextSt ? `Danach kannst du die ${STAGE_PL[nextSt]} freigeben.` : ''}</p>
@@ -1699,7 +1747,7 @@ function adSetup(){
     }
   } else {
     const w = team(st.fin.winner), l = team(st.fin.winner===st.fin.team_a ? st.fin.team_b : st.fin.team_a);
-    h += `<h2>Turnier beendet</h2><p>Sieger: <b>${esc(w ? w.name : '–')}</b> · Final ${scoreTxt(st.fin)} gegen ${esc(l ? l.name : '–')}</p>
+    h += `<h2>Turnier beendet</h2><p>Sieger: <b>${esc(w ? w.name : '–')}</b> · Final ${scoreTxt(st.fin)} gegen ${esc(l ? l.name : '–')}${(()=>{ const p = st.ko.find(m=>m.stage==='P3' && m.status==='done'); const t = p && team(p.winner); return t ? ' · Dritter: <b>'+esc(t.name)+'</b>' : ''; })()}</p>
       <div class="adm-row"><button class="btn sec" data-go="ko">K.o.-Baum ansehen</button></div>`;
   }
   h += `</section>`;
@@ -1727,7 +1775,7 @@ function adSettings(){
     <div class="f"><label for="${k}Start">Startpunkte</label><select id="${k}Start">${[301,501,701].map(v=>`<option value="${v}" ${v===f.start?'selected':''}>${v}</option>`).join('')}</select></div>
     <div class="f"><label for="${k}Legs">Legs <small>(Erster auf …)</small></label><select id="${k}Legs">${opts(1,9,f.legs)}</select></div>
     <div class="f"><label for="${k}Sets">Sätze <small>(Erster auf …)</small></label><select id="${k}Sets">${opts(1,5,f.sets)}</select></div>
-    <div class="f"><span class="lab">Checkout</span><label class="check" style="height:50px;margin:0"><input type="checkbox" id="${k}Dout" ${f.dout?'checked':''}> Double-Out</label></div>`;
+    <div class="f"><span class="lab">Checkout</span><label class="check" style="height:50px;margin:0"><input type="checkbox" id="${k}Dout" ${f.dout?'checked':''}> Double-Out <small>(aus: Single-Out)</small></label></div>`;
   return `<div id="adFlash">${adMsg ? `<p class="note ${adMsg.err?'err':'ok'}">${esc(adMsg.t)}</p>` : ''}</div>
     <fieldset><legend>Turnier</legend><div class="adm-grid">
       <div class="f" style="grid-column:span 2"><label for="aTitle">Name des Turniers</label><input id="aTitle" type="text" maxlength="60" value="${esc(c.title)}"></div>
@@ -1735,7 +1783,10 @@ function adSettings(){
       <div class="f"><label for="aCode">Zähler-Code</label><input id="aCode" type="text" maxlength="30" value="${esc(adCode||'')}" placeholder="${adCode==null ? 'lädt …' : 'noch keiner'}"></div>
     </div><p class="hint">Den Zähler-Code geben die Zähler einmal pro Laptop ein. Ohne Code kann niemand Resultate senden. Wird er geändert, fragen die Laptops automatisch nach dem neuen Code.</p></fieldset>
     <fieldset><legend>Modus Gruppenphase</legend><div class="adm-grid">${fmtFields('g', c.group_fmt)}</div></fieldset>
-    <fieldset><legend>Modus K.o.-Phase</legend><div class="adm-grid">${fmtFields('k', c.ko_fmt)}</div></fieldset>
+    <fieldset><legend>Modus K.o.-Phase</legend><div class="adm-grid">${fmtFields('k', c.ko_fmt)}
+      <div class="f"><label for="kSfLegs">Halbfinal und kleines Finale <small>(Erster auf … Legs)</small></label><select id="kSfLegs">${opts(1,9,c.ko_fmt.sf_legs||3)}</select></div>
+      <div class="f"><label for="kFLegs">Final <small>(Erster auf … Legs)</small></label><select id="kFLegs">${opts(1,9,c.ko_fmt.f_legs||5)}</select></div>
+    </div><p class="hint">Die Legs oben gelten für Achtel- und Viertelfinal.</p></fieldset>
     ${D.matches.length ? '<p class="note">Änderungen am Modus gelten für Spiele, die danach übernommen werden. Laufende Spiele zählen mit dem alten Modus fertig.</p>' : ''}
     <div class="adm-row"><button class="btn" id="aSave">Einstellungen speichern</button></div>`;
 }
@@ -1763,7 +1814,7 @@ function bindAdSetup(){
   document.querySelectorAll('#adBody [data-go]').forEach(b=>b.onclick = () => { adTab = b.dataset.go; adMsg = null; renderAdmin(true); window.scrollTo(0,0); });
   const fmt = k => ({start:+$('#'+k+'Start').value, sets:+$('#'+k+'Sets').value, legs:+$('#'+k+'Legs').value, dout:$('#'+k+'Dout').checked});
   on('aSave', () => act(async()=>{
-    await api('/rest/v1/config?id=eq.1', {method:'PATCH', body:{title:$('#aTitle').value.trim() || 'Darts-Turnier', boards:+$('#aBoards').value, group_fmt:fmt('g'), ko_fmt:fmt('k')}});
+    await api('/rest/v1/config?id=eq.1', {method:'PATCH', body:{title:$('#aTitle').value.trim() || 'Darts-Turnier', boards:+$('#aBoards').value, group_fmt:fmt('g'), ko_fmt:Object.assign(fmt('k'), {sf_legs:+$('#kSfLegs').value, f_legs:+$('#kFLegs').value})}});
     const code = $('#aCode').value.trim();
     await api('/rest/v1/secrets?id=eq.1', {method:'PATCH', body:{counter_code:code}});
     adCode = code;
@@ -1808,16 +1859,19 @@ function bindAdSetup(){
     act(async()=>{
       const T = {}; GRPS.forEach(g=>T[g] = standings(g).rows);
       if(GRPS.some(g=>T[g].length < 2)) throw new Error('Jede Gruppe braucht mindestens 2 Teams.');
+      const ob = GRPS.filter(g=>T[g].slice(0,3).some(r=>r.open));
+      if(ob.length) throw new Error('Gleichstand mit offenem Bullwurf in Gruppe '+ob.join(', ')+'. Zuerst im Reiter «Gruppen» den Bullwurf-Rang eintragen.');
       const nb = boardsN(), rows = [];
       const row = o => Object.assign({stage:null, slot:null, seq:0, team_a:null, team_b:null, src_a:null, src_b:null, plan_board:null, released:false}, o);
       KO_PAIRS.forEach(([g1,g2],i)=>rows.push(row({stage:'R16', slot:i+1, seq:10000+i, team_a:T[g1][0].t.id, team_b:T[g2][1].t.id, src_a:'1. Gruppe '+g1, src_b:'2. Gruppe '+g2, plan_board:(i % nb)+1})));
       const add = (st, n, prev, base, step) => { for(let i=1;i<=n;i++) rows.push(row({stage:st, slot:i, seq:base+i, src_a:'Sieger '+prev+' '+(2*i-1), src_b:'Sieger '+prev+' '+(2*i), plan_board:(((i-1)*step) % nb)+1})); };
       add('QF', 4, 'AF', 20000, 2); add('SF', 2, 'VF', 30000, 4); add('F', 1, 'HF', 40000, 1);
+      rows.push(row({stage:'P3', slot:1, seq:35000, src_a:'Verlierer HF 1', src_b:'Verlierer HF 2', plan_board:(1 % nb)+1}));
       await api('/rest/v1/matches', {method:'POST', body:rows});
     }, 'K.o.-Phase erstellt. Jetzt die Achtelfinals freigeben, sobald es losgehen soll.');
   });
   document.querySelectorAll('[data-rel]').forEach(b=>b.onclick = () => act(
-    ()=>api('/rest/v1/matches?stage=eq.'+b.dataset.rel, {method:'PATCH', body:{released:true}}), STAGE_PL[b.dataset.rel]+' freigegeben.'));
+    ()=>api('/rest/v1/matches?stage='+(b.dataset.rel==='F' ? 'in.(F,P3)' : 'eq.'+b.dataset.rel), {method:'PATCH', body:{released:true}}), (b.dataset.rel==='F' ? 'Kleines Finale und Final' : STAGE_PL[b.dataset.rel])+' freigegeben.'));
   on('aDelKO', () => {
     const started = D.matches.some(m=>m.stage!=='G' && m.status!=='open');
     if(!confirm(started ? 'Achtung: In der K.o.-Phase wurden schon Spiele gespielt. Trotzdem die ganze K.o.-Phase löschen?' : 'K.o.-Phase löschen?')) return;
@@ -1857,6 +1911,11 @@ function openMatchStats(m, keep){
   if(sets) h += `<tr>${cell(m.legs_a,m.legs_b,1)}<td class="lab">Legs gewonnen</td>${cell(m.legs_b,m.legs_a,1)}</tr>`;
   rows.forEach(([lab,k,dir,dec])=>{ h += `<tr>${cell(T[0][k],T[1][k],dir,dec)}<td class="lab">${lab}</td>${cell(T[1][k],T[0][k],dir,dec)}</tr>`; });
   h += `</tbody></table>`;
+  if(m.stats && m.stats.legs && m.stats.legs.length){
+    h += `<table class="cmp num" style="margin-top:0"><thead><tr><th class="mid" style="width:20%">Leg</th><th class="mid" style="width:40%">Gewonnen von</th><th class="mid">Darts</th><th class="mid">Finish</th></tr></thead><tbody>` +
+      m.stats.legs.map((l,i)=>`<tr><td class="lab">${i+1}</td><td style="font-size:18px">${esc(tn(m, l[0] ? 'b' : 'a'))}</td><td style="font-size:18px">${l[1] ?? '–'}</td><td style="font-size:18px">${l[2] ?? '–'}</td></tr>`).join('') + `</tbody></table>`;
+  }
+  if(m.stats && m.stats.first != null) h += `<p class="pl">Bullwurf: ${esc(tn(m, m.stats.first ? 'b' : 'a'))} beginnt das 1. Leg</p>`;
   const HM = m.stats && m.stats.hm;
   if(HM){
     const hmp = m.stats.hmp || [null,null];
