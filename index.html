@@ -146,6 +146,7 @@ input::placeholder{color:var(--muted)}
   .head{grid-template-columns:auto 1fr auto}
   .club div{display:none}
   .nav button span{display:none}
+  #admin .nav button span{display:inline}
 }
 @media (max-width:700px){
   #game{height:auto;min-height:100dvh}
@@ -505,7 +506,7 @@ details.gm>summary span{font-weight:400;color:var(--muted);text-transform:none;m
     <div class="lvl"><b>Turnierleitung</b><span class="sync"></span></div>
     <nav class="nav">
       <button id="adOut" class="hidden"><span>Abmelden</span></button>
-      <button id="adHome"><svg class="i"><use href="#i-back"/></svg><span>Start</span></button>
+      <button id="adHome" title="Zur Hauptansicht mit Zählen, Turnierplan und Freies Spiel. Du bleibst angemeldet."><svg class="i"><use href="#i-back"/></svg><span>Hauptansicht</span></button>
     </nav>
   </header>
   <main class="wide">
@@ -1031,7 +1032,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-08.8';
+const APP_VERSION = '2026-12-08.9';
 let newVersion = false;
 async function checkVersion(){
   try{
