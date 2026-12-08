@@ -32,6 +32,7 @@ button:disabled{cursor:default}
 ::selection{background:var(--gold);color:var(--navy)}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hidden{display:none!important}
+.visitor #plBack{display:none!important}
 .num{font-variant-numeric:tabular-nums}
 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
@@ -1011,7 +1012,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-11-24.4';
+const APP_VERSION = '2026-12-08.1';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1034,6 +1035,9 @@ const STAGES = ['R16','QF','SF','F'];
 const STAGE = {G:'Gruppe', R16:'Achtelfinal', QF:'Viertelfinal', SF:'Halbfinal', F:'Final'};
 const STAGE_PL = {R16:'Achtelfinals', QF:'Viertelfinals', SF:'Halbfinals', F:'Final'};
 const VIEWS = ['home','bview','plan','admin','setup','game','stats'];
+/* Besucheransicht (Link …/#besucher): nur Turnierplan lesen, kein Zurück zu Start, Zähler oder Admin */
+const VISITOR = /^#(besucher|live)$/i.test(location.hash);
+if(VISITOR) document.documentElement.classList.add('visitor');
 const lsGet = (k,d) => { try{ const v = JSON.parse(localStorage.getItem(k)); return v==null ? d : v; }catch(e){ return d; } };
 const lsSet = (k,v) => { try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
 
@@ -1228,6 +1232,7 @@ function renderPlan(){
 $('#plTabs').onclick = e => { const b = e.target.closest('button'); if(!b) return; plTab = b.dataset.t; renderPlan(); };
 function planBody(tab, adm){
   if(!D.config) return `<p class="empty">${syncState.ok===false ? 'Keine Verbindung zum Server.' : 'Lädt …'}</p>`;
+  if(!D.matches.length && !adm && D.teams.some(t=>t.grp)) return `<h2 class="h2">Gruppen</h2><div class="tgroups">` + usedGroups().map(g=>`<div class="tg"><h4>Gruppe ${g} <span>${D.teams.filter(t=>t.grp===g).length}</span></h4>${D.teams.filter(t=>t.grp===g).sort((x,y)=>x.name.localeCompare(y.name,'de')).map(t=>`<div><span>${esc(t.name)}</span></div>`).join('')}</div>`).join('') + `</div><p class="hint">Der Spielplan folgt. Sobald er steht, erscheinen hier die Spiele, Live-Resultate und die K.o.-Phase.</p>`;
   if(!D.matches.length) return `<p class="empty">Der Spielplan ist noch nicht erstellt.${adm ? ' Unter «Einrichten» die Teams erfassen, auslosen und den Spielplan erstellen.' : ''}</p>`;
   const f = {boards:pBoards, groups:pGroups, ko:pKo, all:pAll}[tab] || pBoards;
   return offlineNote() + `<div class="${adm?'adm':''}">${f()}</div>`;
@@ -1307,7 +1312,7 @@ function pAll(){
 }
 
 /* ---------- Start & Navigation ---------- */
-function setHash(h){ try{ history.replaceState(null, '', h ? '#'+h : location.pathname + location.search); }catch(e){} }
+function setHash(h){ if(VISITOR) return; try{ history.replaceState(null, '', h ? '#'+h : location.pathname + location.search); }catch(e){} }
 function renderHome(){
   const ms = D.matches, done = ms.filter(m=>m.status==='done').length, live = ms.filter(m=>m.status==='live').length;
   $('#hStatus').innerHTML = syncState.ok===false ? '<span class="sync err">Keine Verbindung zum Server</span>'
@@ -1316,11 +1321,12 @@ function renderHome(){
     ? `An Scheibe ${BD.board} die Turnierspiele zählen und die Resultate direkt senden`
     : 'An einer Scheibe die Turnierspiele zählen und die Resultate direkt senden';
 }
-function showHome(){ setHash(''); showView('home'); renderHome(); paintSync(); refresh(); }
-function showBoard(){ setHash('zaehlen'); showView('bview'); renderBoard(true); paintSync(); refresh(); }
+function showHome(){ if(VISITOR) return showPlan(); setHash(''); showView('home'); renderHome(); paintSync(); refresh(); }
+function showBoard(){ if(VISITOR) return showPlan(); setHash('zaehlen'); showView('bview'); renderBoard(true); paintSync(); refresh(); }
 function showPlan(from){ if(from) planFrom = from; setHash('plan'); showView('plan'); renderPlan(); paintSync(); refresh(); }
-function showAdmin(){ setHash('admin'); showView('admin'); renderAdmin(true); paintSync(); refresh(); if(sess) checkAdmin(); }
+function showAdmin(){ if(VISITOR) return showPlan(); setHash('admin'); showView('admin'); renderAdmin(true); paintSync(); refresh(); if(sess) checkAdmin(); }
 function showFree(){
+  if(VISITOR) return showPlan();
   SETUP_TM = null; setHash(''); showView('setup'); setupMode(false);
   const free = S && !S.cfg.tm;
   $('#resumeBtn').classList.toggle('hidden', !(free && !S.over));
@@ -1866,7 +1872,8 @@ if(load() && S.over && !(S.cfg.tm && !S.cfg.tm.sent && !S.cfg.tm.queued)) S = nu
 if(S && S.cfg.tm) S.cfg.tm.sending = false;
 (function route(){
   const h = location.hash.slice(1);
-  if(h==='plan') showPlan('home');
+  if(VISITOR) showPlan('home');
+  else if(h==='plan') showPlan('home');
   else if(h==='admin') showAdmin();
   else if(h==='zaehlen' || (S && S.cfg.tm)) showBoard();
   else if(S && !S.over) showFree();
