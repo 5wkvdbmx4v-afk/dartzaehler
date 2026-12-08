@@ -1031,7 +1031,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-08.7';
+const APP_VERSION = '2026-12-08.8';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1198,10 +1198,21 @@ function statusTxt(m){
   if(!m.team_a || !m.team_b) return 'Wartet auf Teams';
   return m.plan_board ? bnh(m.plan_board) : 'Offen';
 }
+// Turnier-Average eines Teams: alle beendeten Spiele, gewichtet nach geworfenen Darts (Punkte pro 3 Darts)
+function teamAvg(id){
+  let pts = 0, n = 0;
+  D.matches.forEach(m=>{
+    if(m.status!=='done' || !m.stats || !m.stats.teams) return;
+    const i = m.team_a===id ? 0 : m.team_b===id ? 1 : -1; if(i<0) return;
+    const x = m.stats.teams[i]; if(!x || x.avg==null || !x.darts) return;
+    pts += x.avg * x.darts / 3; n += x.darts;
+  });
+  return n ? pts / n * 3 : null;
+}
 function standings(g){
   const ms = D.matches.filter(m=>m.stage==='G' && m.grp===g);
   const R = new Map();
-  D.teams.filter(t=>t.grp===g).forEach(t=>R.set(t.id, {t, sp:0, s:0, n:0, lf:0, la:0, p:0}));
+  D.teams.filter(t=>t.grp===g).forEach(t=>R.set(t.id, {t, sp:0, s:0, n:0, lf:0, la:0, p:0, avg:teamAvg(t.id)}));
   ms.forEach(m=>{
     if(m.status!=='done') return;
     const A = R.get(m.team_a), B = R.get(m.team_b); if(!A || !B) return;
@@ -1213,7 +1224,7 @@ function standings(g){
     const m = ms.find(m=>m.status==='done' && ((m.team_a===a.t.id && m.team_b===b.t.id) || (m.team_a===b.t.id && m.team_b===a.t.id)));
     return m ? (m.winner===a.t.id ? -1 : 1) : 0;
   };
-  const rows = [...R.values()].sort((a,b)=> b.p-a.p || (b.lf-b.la)-(a.lf-a.la) || b.lf-a.lf || h2h(a,b) || a.t.name.localeCompare(b.t.name,'de'));
+  const rows = [...R.values()].sort((a,b)=> b.p-a.p || (b.avg??-1)-(a.avg??-1) || (b.lf-b.la)-(a.lf-a.la) || b.lf-a.lf || h2h(a,b) || a.t.name.localeCompare(b.t.name,'de'));
   return {rows, ms, done: ms.length>0 && ms.every(m=>m.status==='done')};
 }
 const usedGroups = () => GRPS.filter(g=>D.teams.some(t=>t.grp===g));
@@ -1309,8 +1320,8 @@ function pGroups(){
   return `<div class="groups">` + usedGroups().map(g=>{
     const st = standings(g);
     return `<section class="gbox"><h2 class="title">Gruppe ${g}</h2>
-      <table class="tab num"><thead><tr><th class="c1">#</th><th class="c2">Team</th><th class="cn">Sp</th><th class="cn xs">S</th><th class="cn xs">N</th><th class="cl xs">Legs</th><th class="cn">+/–</th><th class="cp">Pkt</th></tr></thead><tbody>
-      ${st.rows.map((r,i)=>`<tr class="${i<2?'q':''}"><td class="c1">${i+1}</td><td class="c2">${esc(r.t.name)}</td><td class="cn">${r.sp}</td><td class="cn xs">${r.s}</td><td class="cn xs">${r.n}</td><td class="cl xs">${r.lf}:${r.la}</td><td class="cn">${r.lf-r.la>0?'+':''}${r.lf-r.la}</td><td class="cp">${r.p}</td></tr>`).join('')}
+      <table class="tab num"><thead><tr><th class="c1">#</th><th class="c2">Team</th><th class="cn">Sp</th><th class="cn xs">S</th><th class="cn xs">N</th><th class="cl xs">Legs</th><th class="cn">+/–</th><th class="cn">Ø</th><th class="cp">Pkt</th></tr></thead><tbody>
+      ${st.rows.map((r,i)=>`<tr class="${i<2?'q':''}"><td class="c1">${i+1}</td><td class="c2">${esc(r.t.name)}</td><td class="cn">${r.sp}</td><td class="cn xs">${r.s}</td><td class="cn xs">${r.n}</td><td class="cl xs">${r.lf}:${r.la}</td><td class="cn">${r.lf-r.la>0?'+':''}${r.lf-r.la}</td><td class="cn">${r.avg==null ? '–' : r.avg.toFixed(1)}</td><td class="cp">${r.p}</td></tr>`).join('')}
       </tbody></table>
       <details class="gm" data-g="${g}" ${openG.has(g)?'open':''}><summary>Spiele <span>${st.ms.filter(m=>m.status==='done').length} von ${st.ms.length} gespielt${st.ms.some(m=>m.status==='live') ? ' · '+st.ms.filter(m=>m.status==='live').length+' läuft' : ''}${st.done ? ' · abgeschlossen' : ''}</span></summary>
       <ul class="mlist">${st.ms.map(m=>mrow(m,false)).join('')}</ul></details></section>`;
