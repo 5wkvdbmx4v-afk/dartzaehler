@@ -1,4 +1,5 @@
-# Nur die Seite veröffentlichen
+# Nur die Seiten veröffentlichen
 *
 !index.html
+!shots.html
 !.gitignore
