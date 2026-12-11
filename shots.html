@@ -110,7 +110,6 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;padding:20px 24px 16
   <div class="ttl"><b>Shötli-Contest</b><span>Welches Team trinkt am meisten Shots?</span></div>
   <div class="side">
     <div class="total"><b class="num" id="total">0</b><span>Shots total</span></div>
-    <button class="btn ghost" id="modeBtn">Bar-Modus</button>
   </div>
 </header>
 <main>
@@ -250,12 +249,10 @@ function setBar(on){
   document.body.classList.toggle('barmode', on);
   $('#ctrl').classList.toggle('hidden', !on);
   $('#tools').classList.toggle('hidden', !on);
-  $('#modeBtn').classList.toggle('hidden', on);
   history.replaceState(null, '', on ? '#bar' : location.pathname);
   render();
 }
 function showLock(m){ $('#lock').classList.remove('hidden'); $('#codeMsg').textContent = m || ''; $('#code').value=''; $('#code').focus(); }
-$('#modeBtn').onclick = () => code ? setBar(true) : showLock();
 $('#codeCancel').onclick = () => { $('#lock').classList.add('hidden'); setBar(false); };
 $('#lockBtn').onclick = () => setBar(false);
 $('#codeForm').onsubmit = async ev => {
@@ -269,7 +266,8 @@ $('#codeForm').onsubmit = async ev => {
   }catch(e){ $('#codeMsg').textContent = 'Keine Verbindung. Nochmals versuchen.'; }
 };
 
-if(location.hash === '#bar'){ code ? setBar(true) : showLock(); }
+const fromHash = () => { if(location.hash === '#bar'){ code ? setBar(true) : showLock(); } };
+fromHash(); window.addEventListener('hashchange', fromHash);
 load(); setInterval(load, 3000);
 </script>
 </body>
