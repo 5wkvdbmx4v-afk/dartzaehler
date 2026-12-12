@@ -99,6 +99,13 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;padding:20px 24px 16
   .bar-tools{padding:10px 12px}
   .bar-tools #addForm{flex:1 1 100%}
 }
+.tv body{padding:var(--tvm,5vh) var(--tvm-x,5vw)}
+.tv .lock{inset:var(--tvm,5vh) var(--tvm-x,5vw)}
+.tvrand{display:none;align-items:center;gap:6px;font-size:14px;color:var(--muted);text-transform:uppercase}
+.tv .tvrand{display:inline-flex}
+.tvrand button{width:40px;height:40px;border:1px solid var(--navy-20);font-weight:700;font-size:18px;color:var(--navy)}
+.tvhint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;background:var(--navy);color:#fff;padding:18px 26px;font-size:22px;text-align:center;line-height:1.4}
+.tvhint small{display:block;font-size:15px;opacity:.8}
 .offline{background:var(--red);color:#fff;text-align:center;font-weight:700;padding:6px}
 @media (max-width:700px){.head{grid-template-columns:1fr auto}.club div{display:none}.side .total{display:none}}
 </style>
@@ -127,6 +134,7 @@ main{flex:1;display:flex;flex-direction:column;min-height:0;padding:20px 24px 16
   </form>
   <span class="msg" id="msg"></span>
   <span class="spacer"></span>
+  <span class="tvrand">Rand <button type="button" id="tvMinus" title="Rand kleiner">−</button><button type="button" id="tvPlus" title="Rand grösser">+</button></span>
   <button class="btn ghost" id="lockBtn">Bar-Modus beenden</button>
 </div>
 <div class="lock hidden" id="lock">
@@ -145,6 +153,7 @@ const SB_KEY = 'sb_publishable_RVD0ycrhKFvfJFk0rpDuLQ_AjI6WCCA';
 const $ = s => document.querySelector(s);
 document.querySelectorAll('img.logo').forEach(i => i.src = $('#favicon').href);
 
+const TV = /tv$/i.test(location.hash);
 let teams = [], code = localStorage.getItem('shots_code') || '', bar = false, busy = 0, lastBump = null;
 
 async function api(path, o={}){
@@ -249,7 +258,7 @@ function setBar(on){
   document.body.classList.toggle('barmode', on);
   $('#ctrl').classList.toggle('hidden', !on);
   $('#tools').classList.toggle('hidden', !on);
-  history.replaceState(null, '', on ? '#bar' : location.pathname);
+  history.replaceState(null, '', on ? (TV ? '#bartv' : '#bar') : (TV ? '#tv' : location.pathname));
   render();
 }
 function showLock(m){ $('#lock').classList.remove('hidden'); $('#codeMsg').textContent = m || ''; $('#code').value=''; $('#code').focus(); }
@@ -266,7 +275,26 @@ $('#codeForm').onsubmit = async ev => {
   }catch(e){ $('#codeMsg').textContent = 'Keine Verbindung. Nochmals versuchen.'; }
 };
 
-const fromHash = () => { if(location.hash === '#bar'){ code ? setBar(true) : showLock(); } };
+const fromHash = () => { if(/^#bar(tv)?$/.test(location.hash)){ code ? setBar(true) : showLock(); } };
+// Fernseher (#tv = Anzeige, #bartv = Bar-Modus): weisser Rand gegen Overscan, Standard 5 %, anpassbar und pro Gerät gespeichert
+if(TV){
+  const TVK = 'dart-zaehler-tv-rand', hint = document.createElement('div');
+  let tvm = 5, hintT = null; try{ const v = JSON.parse(localStorage.getItem(TVK)); if(typeof v === 'number') tvm = v; }catch(e){}
+  const applyTv = show => {
+    document.documentElement.style.setProperty('--tvm', tvm+'vh'); document.documentElement.style.setProperty('--tvm-x', tvm+'vw');
+    if(!show) return;
+    hint.className = 'tvhint'; hint.innerHTML = 'Rand '+tvm+' %<small>+ / − oder Pfeiltasten zum Anpassen</small>';
+    document.body.appendChild(hint); clearTimeout(hintT); hintT = setTimeout(()=>hint.remove(), 1800);
+  };
+  const step = d => { tvm = Math.max(0, Math.min(12, tvm + d)); try{ localStorage.setItem(TVK, JSON.stringify(tvm)); }catch(e){} applyTv(true); };
+  document.documentElement.classList.add('tv'); applyTv(false);
+  $('#tvMinus').onclick = () => step(-1); $('#tvPlus').onclick = () => step(1);
+  document.addEventListener('keydown', e => {
+    if(e.target.closest && e.target.closest('input,textarea')) return;   // beim Tippen nicht verstellen
+    const d = ['+','=','ArrowUp','ArrowRight'].includes(e.key) ? 1 : ['-','_','ArrowDown','ArrowLeft'].includes(e.key) ? -1 : 0;
+    if(d){ e.preventDefault(); step(d); }
+  });
+}
 fromHash(); window.addEventListener('hashchange', fromHash);
 load(); setInterval(load, 3000);
 </script>
