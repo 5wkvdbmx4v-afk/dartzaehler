@@ -1033,7 +1033,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-09.1';
+const APP_VERSION = '2026-12-12.3';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1221,10 +1221,10 @@ function teamAvg(id){
 // 1. Direktbegegnung (Mini-Tabelle der punktgleichen Teams), 2. Legdifferenz, 3. gewonnene Legs,
 // 4. höchstes Finish, 5. Bullwurf (von der Turnierleitung eingetragen, teams.tb: 1 = bester Rang)
 const PTS_WIN = 3;
-function standings(g){
+function standings(g, noTb){
   const ms = D.matches.filter(m=>m.stage==='G' && m.grp===g);
   const R = new Map();
-  D.teams.filter(t=>t.grp===g).forEach(t=>R.set(t.id, {t, sp:0, s:0, n:0, lf:0, la:0, p:0, hi:null, tb:t.tb==null ? null : t.tb, why:null, open:false}));
+  D.teams.filter(t=>t.grp===g).forEach(t=>R.set(t.id, {t, sp:0, s:0, n:0, lf:0, la:0, p:0, hi:null, tb:(noTb || t.tb==null) ? null : t.tb, why:null, open:false}));
   ms.forEach(m=>{
     if(m.status!=='done') return;
     const A = R.get(m.team_a), B = R.get(m.team_b); if(!A || !B) return;
@@ -1268,6 +1268,9 @@ function standings(g){
   return {rows, ms, done};
 }
 const usedGroups = () => GRPS.filter(g=>D.teams.some(t=>t.grp===g));
+// Turnier erst fertig, wenn der Final gespielt ist (nach der Gruppenphase gibt es noch keine K.o.-Spiele)
+const tourOver = () => D.matches.some(m=>m.stage==='F') && D.matches.every(m=>m.status==='done');
+const groupsOnlyDone = () => D.matches.length>0 && !D.matches.some(m=>m.stage!=='G') && D.matches.every(m=>m.status==='done');
 
 // Gleiche Regel wie beim Übernehmen in der Datenbank: nur Spiele dieser Scheibe, dann vom Admin auf «beliebig» gesetzte
 function playable(){
@@ -1360,11 +1363,15 @@ function pGroups(adm){
   const hint = `<p class="hint" style="margin:0 0 14px">Sieg = 3 Punkte. Bei Punktgleichheit entscheiden der Reihe nach: 1. Direktbegegnung, 2. Legdifferenz, 3. gewonnene Legs, 4. höchstes Finish, 5. Bullwurf. Die ersten zwei jeder Gruppe (gelb markiert) kommen in die K.o.-Phase.</p>`;
   return hint + `<div class="groups">` + usedGroups().map(g=>{
     const st = standings(g);
-    const openRows = st.rows.filter(r=>r.open && st.done);
-    const bull = adm && openRows.length ? `<div class="note" style="margin:10px 0"><b>Bullwurf nötig</b> (sonst nicht zu entscheiden): ${[...new Set(openRows.map(r=>r.ob))].map(ob=>`<div style="margin-top:6px">${ob.split(',').map(id=>{ const t = team(+id), n = ob.split(',').length; return `<label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px">${esc(t.name)} <select data-tb="${t.id}" aria-label="Bullwurf-Rang ${esc(t.name)}"><option value="">–</option>${Array.from({length:n},(_,i)=>`<option value="${i+1}" ${t.tb===i+1?'selected':''}>${i+1}.</option>`).join('')}</select></label>`; }).join('')}</div>`).join('')}</div>` : '';
+    // Bullwurf nur, wo er über die Plätze 1 und 2 (K.o.-Qualifikation) entscheidet. Die Auswahl wird ohne eingetragene
+    // Bullwurf-Ränge bestimmt, damit alle Teams des Gleichstands sichtbar bleiben, auch nachdem ein Rang eingetragen ist.
+    const st0 = adm && st.done ? standings(g, true) : null;
+    const obs = st0 ? [...new Set(st0.rows.filter((r,i)=>r.open && i<=1).map(r=>r.ob))] : [];
+    const openTop = st.done && st.rows.slice(0,2).some(r=>r.open);
+    const bull = obs.length ? `<div class="note ${openTop ? '' : 'ok'}" style="margin:10px 0"><b>${openTop ? 'Bullwurf nötig' : 'Bullwurf eingetragen'}</b> (Gleichstand um die Plätze 1 und 2, nach allen anderen Kriterien gleich). Rang im Bullwurf: 1 = bester.${obs.map(ob=>`<div style="margin-top:6px">${ob.split(',').map(id=>{ const t = team(+id), n = ob.split(',').length; return `<label style="display:inline-flex;gap:6px;align-items:center;margin-right:14px">${esc(t.name)} <select data-tb="${t.id}" aria-label="Bullwurf-Rang ${esc(t.name)}"><option value="">–</option>${Array.from({length:n},(_,i)=>`<option value="${i+1}" ${t.tb===i+1?'selected':''}>${i+1}.</option>`).join('')}</select></label>`; }).join('')}</div>`).join('')}</div>` : '';
     return `<section class="gbox"><h2 class="title">Gruppe ${g}</h2>
       <table class="tab num"><thead><tr><th class="c1">#</th><th class="c2">Team</th><th class="cn">Sp</th><th class="cn xs">S</th><th class="cn xs">N</th><th class="cl xs">Legs</th><th class="cn">+/–</th><th class="cn" title="Höchstes Finish">Hi</th><th class="cp">Pkt</th></tr></thead><tbody>
-      ${st.rows.map((r,i)=>`<tr class="${i<2?'q':''}"><td class="c1">${i+1}</td><td class="c2">${esc(r.t.name)}${r.why ? `<small class="why">Gleichstand: ${r.why}</small>` : r.open && st.done ? `<small class="why">Gleichstand: Bullwurf offen</small>` : ''}</td><td class="cn">${r.sp}</td><td class="cn xs">${r.s}</td><td class="cn xs">${r.n}</td><td class="cl xs">${r.lf}:${r.la}</td><td class="cn">${r.lf-r.la>0?'+':''}${r.lf-r.la}</td><td class="cn">${r.hi==null ? '–' : r.hi}</td><td class="cp">${r.p}</td></tr>`).join('')}
+      ${st.rows.map((r,i)=>`<tr class="${i<2?'q':''}"><td class="c1">${i+1}</td><td class="c2">${esc(r.t.name)}${r.why ? `<small class="why">Gleichstand: ${r.why}</small>` : r.open && st.done ? `<small class="why">${st.rows.slice(0,2).some(x=>x.open && x.ob===r.ob) ? 'Gleichstand: Bullwurf offen' : 'Gleichstand (ohne Einfluss auf die K.o.-Phase)'}</small>` : ''}</td><td class="cn">${r.sp}</td><td class="cn xs">${r.s}</td><td class="cn xs">${r.n}</td><td class="cl xs">${r.lf}:${r.la}</td><td class="cn">${r.lf-r.la>0?'+':''}${r.lf-r.la}</td><td class="cn">${r.hi==null ? '–' : r.hi}</td><td class="cp">${r.p}</td></tr>`).join('')}
       </tbody></table>${bull}
       <details class="gm" data-g="${g}" ${openG.has(g)?'open':''}><summary>Spiele <span>${st.ms.filter(m=>m.status==='done').length} von ${st.ms.length} gespielt${st.ms.some(m=>m.status==='live') ? ' · '+st.ms.filter(m=>m.status==='live').length+' läuft' : ''}${st.done ? ' · abgeschlossen' : ''}</span></summary>
       <ul class="mlist">${st.ms.map(m=>mrow(m,false)).join('')}</ul></details></section>`;
@@ -1395,7 +1402,7 @@ function setHash(h){ if(VISITOR) return; try{ history.replaceState(null, '', h ?
 function renderHome(){
   const ms = D.matches, done = ms.filter(m=>m.status==='done').length, live = ms.filter(m=>m.status==='live').length;
   $('#hStatus').innerHTML = syncState.ok===false ? '<span class="sync err">Keine Verbindung zum Server</span>'
-    : !ms.length ? '' : done===ms.length ? 'Turnier beendet' : `Turnier läuft · ${live} ${live===1?'Spiel':'Spiele'} an den Scheiben · ${done} von ${ms.length} beendet`;
+    : !ms.length ? '' : tourOver() ? 'Turnier beendet' : groupsOnlyDone() ? 'Gruppenphase beendet · K.o.-Phase folgt' : `Turnier läuft · ${live} ${live===1?'Spiel':'Spiele'} an den Scheiben · ${done} von ${ms.length} beendet`;
   $('#tCountSub').textContent = BD
     ? `An ${bn(BD.board).replace('Scheibe','der Scheibe')} die Turnierspiele zählen und die Resultate direkt senden`
     : 'An einer Scheibe die Turnierspiele zählen und die Resultate direkt senden';
@@ -1515,7 +1522,8 @@ function waitReason(b){
   const held = mine.find(m=>!m.released);
   if(held) return `Als Nächstes hier: ${mLabel(held)}. Es erscheint, sobald die Turnierleitung ${held.stage==='F' ? 'den Final' : 'die '+STAGE_PL[held.stage]} freigibt.`;
   const any = D.matches.some(m=>m.status!=='done');
-  return any ? 'An dieser Scheibe stehen keine weiteren Spiele an.' : 'Das Turnier ist beendet.';
+  if(groupsOnlyDone()) return 'Die Gruppenphase ist beendet. Die K.o.-Spiele erscheinen hier, sobald die Turnierleitung sie erstellt und freigegeben hat.';
+  return any || !tourOver() ? 'An dieser Scheibe stehen keine weiteren Spiele an.' : 'Das Turnier ist beendet.';
 }
 function endTxt(){
   const lt = [0,1].map(p=>S.lw.filter(w=>w.p===p).length);
@@ -1595,8 +1603,15 @@ async function flushQueue(){
   flushing = true; const rest = [];
   for(const body of q){
     const mine = S && S.cfg.tm && S.cfg.tm.id===body.p_match ? S.cfg.tm : null;
+    // Code inzwischen geändert: Resultat behalten und mit dem neuen Code senden, sobald er eingegeben ist
+    if(!BD || !BD.code){ rest.push(body); continue; }
+    body.p_code = BD.code;
     try{ await rpc('submit_result', body); if(mine){ mine.sent = true; mine.queued = false; mine.err = ''; } }
-    catch(e){ if(e.net) rest.push(body); else if(mine){ mine.queued = false; mine.err = 'Senden nicht möglich: ' + e.message + '. Bitte der Turnierleitung melden.'; } }
+    catch(e){
+      if(e.net) rest.push(body);
+      else if(codeCheck(e)){ rest.push(body); if(mine) mine.err = 'Der Zähler-Code wurde geändert. Unter «Scheibe» den neuen Code eingeben, dann wird das Resultat automatisch gesendet.'; }
+      else if(mine){ mine.queued = false; mine.err = 'Senden nicht möglich: ' + e.message + '. Bitte der Turnierleitung melden.'; }
+    }
   }
   lsSet(QKEY, rest.length ? rest : null);
   flushing = false;
@@ -1747,7 +1762,7 @@ function adSetup(){
     }
   } else {
     const w = team(st.fin.winner), l = team(st.fin.winner===st.fin.team_a ? st.fin.team_b : st.fin.team_a);
-    h += `<h2>Turnier beendet</h2><p>Sieger: <b>${esc(w ? w.name : '–')}</b> · Final ${scoreTxt(st.fin)} gegen ${esc(l ? l.name : '–')}${(()=>{ const p = st.ko.find(m=>m.stage==='P3' && m.status==='done'); const t = p && team(p.winner); return t ? ' · Dritter: <b>'+esc(t.name)+'</b>' : ''; })()}</p>
+    h += `<h2>Turnier beendet</h2><p>Sieger: <b>${esc(w ? w.name : '–')}</b> · Final ${(()=>{ const a = sideScore(st.fin,'a'), b = sideScore(st.fin,'b'); return st.fin.winner===st.fin.team_a ? a+' : '+b : b+' : '+a; })()} gegen ${esc(l ? l.name : '–')}${(()=>{ const p = st.ko.find(m=>m.stage==='P3' && m.status==='done'); const t = p && team(p.winner); return t ? ' · Dritter: <b>'+esc(t.name)+'</b>' : ''; })()}</p>
       <div class="adm-row"><button class="btn sec" data-go="ko">K.o.-Baum ansehen</button></div>`;
   }
   h += `</section>`;
@@ -1859,7 +1874,7 @@ function bindAdSetup(){
     act(async()=>{
       const T = {}; GRPS.forEach(g=>T[g] = standings(g).rows);
       if(GRPS.some(g=>T[g].length < 2)) throw new Error('Jede Gruppe braucht mindestens 2 Teams.');
-      const ob = GRPS.filter(g=>T[g].slice(0,3).some(r=>r.open));
+      const ob = GRPS.filter(g=>T[g].slice(0,2).some(r=>r.open));
       if(ob.length) throw new Error('Gleichstand mit offenem Bullwurf in Gruppe '+ob.join(', ')+'. Zuerst im Reiter «Gruppen» den Bullwurf-Rang eintragen.');
       const nb = boardsN(), rows = [];
       const row = o => Object.assign({stage:null, slot:null, seq:0, team_a:null, team_b:null, src_a:null, src_b:null, plan_board:null, released:false}, o);
