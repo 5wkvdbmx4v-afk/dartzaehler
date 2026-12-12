@@ -33,6 +33,15 @@ button:disabled{cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .hidden{display:none!important}
 .visitor #plBack{display:none!important}
+/* TV-Ansicht (#tv): sicherer Rand gegen Overscan des Fernsehers */
+.tv,.tv body{background:#fff}
+.tv body{overflow:hidden}
+.tv #plan{position:fixed;top:var(--tvm,5vh);bottom:var(--tvm,5vh);left:var(--tvm-x,5vw);right:var(--tvm-x,5vw);overflow:auto;scrollbar-width:none;min-height:0;display:block}
+.tv #plan::-webkit-scrollbar{display:none}
+.tv .modal{inset:var(--tvm,5vh) var(--tvm-x,5vw)}
+.tv .vbar{display:none!important}
+.tvhint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;background:var(--navy);color:#fff;padding:18px 26px;font-size:22px;text-align:center;line-height:1.4}
+.tvhint small{display:block;font-size:15px;opacity:.8}
 .num{font-variant-numeric:tabular-nums}
 svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
@@ -1033,7 +1042,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-12.3';
+const APP_VERSION = '2026-12-12.4';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1057,14 +1066,35 @@ const STAGE = {G:'Gruppe', R16:'Achtelfinal', QF:'Viertelfinal', SF:'Halbfinal',
 const STAGE_PL = {R16:'Achtelfinals', QF:'Viertelfinals', SF:'Halbfinals', P3:'Kleines Finale', F:'Final'};
 const VIEWS = ['home','bview','plan','admin','setup','game','stats'];
 /* Besucheransicht (Link …/#besucher): nur Turnierplan lesen, kein Zurück zu Start, Zähler oder Admin */
-const VISITOR = /^#(besucher|live)$/i.test(location.hash);
+const TV = /^#tv$/i.test(location.hash);
+const VISITOR = TV || /^#(besucher|live)$/i.test(location.hash);
 /* Scheibensponsoren: Scheibe 1 bis 8 in dieser Reihenfolge */
 const SPONSORS = ['Schmid Rüssli','Josef Koch','Romario & Fränzu','Massholzbau','Tripol Architekten','Ehemalige','Komeo','Zimmermann'];
 const bn = b => 'Scheibe ' + (SPONSORS[b-1] || b);                       // Text
 const bnh = b => bn(b).replace(/&/g,'&amp;').replace(/</g,'&lt;');         // HTML
 if(VISITOR) document.documentElement.classList.add('visitor');
+
 const lsGet = (k,d) => { try{ const v = JSON.parse(localStorage.getItem(k)); return v==null ? d : v; }catch(e){ return d; } };
 const lsSet = (k,v) => { try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); }catch(e){} };
+// TV: Rand in Prozent (Standard 5), mit + / − oder Pfeiltasten anpassbar, wird auf diesem Gerät gespeichert
+if(TV){
+  const TVK = 'dart-zaehler-tv-rand', hint = document.createElement('div');
+  let tvm = lsGet(TVK, 5), hintT = null;
+  const applyTv = show => {
+    document.documentElement.style.setProperty('--tvm', tvm+'vh');
+    document.documentElement.style.setProperty('--tvm-x', tvm+'vw');
+    if(!show) return;
+    hint.className = 'tvhint'; hint.innerHTML = `Rand ${tvm} %<small>+ / − oder Pfeiltasten zum Anpassen</small>`;
+    document.body.appendChild(hint); clearTimeout(hintT); hintT = setTimeout(()=>hint.remove(), 1800);
+  };
+  document.documentElement.classList.add('tv');
+  applyTv(false);
+  document.addEventListener('keydown', e => {
+    const d = ['+','=','ArrowUp','ArrowRight'].includes(e.key) ? 1 : ['-','_','ArrowDown','ArrowLeft'].includes(e.key) ? -1 : 0;
+    if(!d) return;
+    e.preventDefault(); tvm = Math.max(0, Math.min(12, tvm + d)); lsSet(TVK, tvm); applyTv(true);
+  });
+}
 
 let D = {config:null, teams:[], matches:[]};
 let syncState = {ok:null, at:0};
