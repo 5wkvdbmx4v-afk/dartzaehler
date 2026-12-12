@@ -40,6 +40,38 @@ button:disabled{cursor:default}
 .tv #plan::-webkit-scrollbar{display:none}
 .tv .modal{inset:var(--tvm,5vh) var(--tvm-x,5vw)}
 .tv .vbar{display:none!important}
+.big #plan{display:none!important}
+#big{display:none}
+.big #big{display:flex;flex-direction:column;position:fixed;top:var(--tvm,5vh);bottom:var(--tvm,5vh);left:var(--tvm-x,5vw);right:var(--tvm-x,5vw);overflow:hidden;background:#fff;color:var(--navy)}
+#big .bh{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:2vw;border-bottom:1px solid var(--navy-20);padding-bottom:1.2vh}
+#big .bh img{height:6vh;width:auto}
+#big .bh .t{text-align:center}
+#big .bh .t b{display:block;font-size:5.4vh;font-weight:700;text-transform:uppercase;line-height:1}
+#big .bh .t span{display:block;font-size:2.2vh;color:var(--muted);margin-top:.6vh}
+#big .bh .r{text-align:right;font-size:2vh;color:var(--muted)}
+#big .bm{flex:1;display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:2vw;padding-top:2vh;min-height:0}
+#big .side{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center;padding:2vh 1vw;border-top:.9vh solid transparent;min-width:0}
+#big .side.on{border-top-color:var(--gold);background:rgba(229,186,47,.08)}
+#big .nm{font-size:5.6vh;font-weight:700;text-transform:uppercase;line-height:1.05;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#big .pl{font-size:2.6vh;color:var(--muted);margin-top:.6vh;min-height:3.2vh}
+#big .rest{font-size:24vh;font-weight:700;line-height:1;margin-top:1vh;font-variant-numeric:tabular-nums}
+#big .co{font-size:3.4vh;font-weight:700;min-height:4.4vh;color:var(--accent)}
+#big .co span{font-size:2.2vh;color:var(--muted);font-weight:400;margin-right:1vw;text-transform:uppercase}
+#big .darts{display:flex;gap:1vw;justify-content:center;margin-top:1.4vh;min-height:7vh}
+#big .darts i{font-style:normal;min-width:8vw;padding:1vh 1vw;border:1px solid var(--navy-20);font-size:3.6vh;font-weight:700;font-variant-numeric:tabular-nums}
+#big .darts i.f{background:var(--navy);color:#fff;border-color:var(--navy)}
+#big .st{display:flex;gap:3vw;justify-content:center;margin-top:auto;font-size:2.4vh;color:var(--muted)}
+#big .st b{display:block;font-size:4vh;color:var(--navy);font-variant-numeric:tabular-nums}
+#big .mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh}
+#big .legs{font-size:16vh;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap}
+#big .legs em{font-style:normal;color:var(--navy-20);margin:0 1.5vw}
+#big .mid small{font-size:2.6vh;text-transform:uppercase;color:var(--muted)}
+#big .msg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2vh}
+#big .msg b{font-size:7vh;text-transform:uppercase;line-height:1.1}
+#big .msg span{font-size:3.4vh;color:var(--muted)}
+#big .msg .win{font-size:11vh;color:var(--navy)}
+#big .msg .gold{display:inline-block;background:var(--gold);color:var(--navy);padding:.6vh 2vw;font-size:3.4vh;font-weight:700;text-transform:uppercase}
+#big .foot{font-size:1.8vh;color:var(--muted);text-align:center;padding-top:1vh}
 .tvhint{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:50;background:var(--navy);color:#fff;padding:18px 26px;font-size:22px;text-align:center;line-height:1.4}
 .tvhint small{display:block;font-size:15px;opacity:.8}
 .num{font-variant-numeric:tabular-nums}
@@ -494,6 +526,7 @@ details.gm>summary span{font-weight:400;color:var(--muted);text-transform:none;m
 </div>
 
 <!-- Turnierplan -->
+<div id="big" aria-live="polite"></div>
 <div id="plan" class="view hidden">
   <header class="head">
     <div class="club"><img class="logo" alt="FC Malters"><div><b>FC Malters</b><span class="tTitle">Darts-Turnier A-Junioren</span></div></div>
@@ -1042,7 +1075,7 @@ function renderStats(){
 
 /* ================= Turnier ================= */
 // Versionskontrolle: bei jedem Update erhöhen. Offene Seiten merken so, dass es eine neue Version gibt.
-const APP_VERSION = '2026-12-12.4';
+const APP_VERSION = '2026-12-13.1';
 let newVersion = false;
 async function checkVersion(){
   try{
@@ -1066,7 +1099,8 @@ const STAGE = {G:'Gruppe', R16:'Achtelfinal', QF:'Viertelfinal', SF:'Halbfinal',
 const STAGE_PL = {R16:'Achtelfinals', QF:'Viertelfinals', SF:'Halbfinals', P3:'Kleines Finale', F:'Final'};
 const VIEWS = ['home','bview','plan','admin','setup','game','stats'];
 /* Besucheransicht (Link …/#besucher): nur Turnierplan lesen, kein Zurück zu Start, Zähler oder Admin */
-const TV = /^#tv$/i.test(location.hash);
+const BIG = (location.hash.match(/^#(final|gross([1-9]\d?))$/i) || null);   // Grossansicht eines Spiels für den Fernseher
+const TV = !!BIG || /^#tv$/i.test(location.hash);
 const VISITOR = TV || /^#(besucher|live)$/i.test(location.hash);
 /* Scheibensponsoren: Scheibe 1 bis 8 in dieser Reihenfolge */
 const SPONSORS = ['Schmid Rüssli','Josef Koch','Romario & Fränzu','Massholzbau','Tripol Architekten','Ehemalige','Komeo','Zimmermann'];
@@ -1088,6 +1122,7 @@ if(TV){
     document.body.appendChild(hint); clearTimeout(hintT); hintT = setTimeout(()=>hint.remove(), 1800);
   };
   document.documentElement.classList.add('tv');
+  if(BIG) document.documentElement.classList.add('big');
   applyTv(false);
   document.addEventListener('keydown', e => {
     const d = ['+','=','ArrowUp','ArrowRight'].includes(e.key) ? 1 : ['-','_','ArrowDown','ArrowLeft'].includes(e.key) ? -1 : 0;
@@ -1187,6 +1222,7 @@ function paintSync(){
 }
 const curView = () => VIEWS.find(v=>!$('#'+v).classList.contains('hidden'));
 function renderLive(){
+  if(BIG){ renderBig(); return; }
   const v = curView();
   if(v==='plan') renderPlan();
   else if(v==='admin') renderAdmin(false);
@@ -1427,6 +1463,69 @@ function pAll(){
     + (k.length ? `<h2 class="h2">K.o.-Phase</h2><ul class="mlist">${k.map(m=>mrow(m,true)).join('')}</ul>` : '');
 }
 
+/* ---------- Grossansicht eines Spiels (#final, #gross1 … #gross8) für den Fernseher ---------- */
+function bigMatch(){
+  if(!BIG) return null;
+  if(BIG[2]){
+    const b = +BIG[2];
+    const live = D.matches.find(m=>m.status==='live' && m.board===b); if(live) return live;
+    // gerade beendetes Spiel noch 2 Minuten mit Sieger zeigen, danach das nächste Spiel dieser Scheibe
+    const last = D.matches.filter(m=>m.status==='done' && m.board===b).sort((x,y)=>(y.finished_at||'').localeCompare(x.finished_at||''))[0];
+    if(last && Date.now() - new Date(last.finished_at) < 120000) return last;
+    return D.config ? (forecast().res[b] || null) : null;
+  }
+  return D.matches.find(m=>m.stage==='F') || null;
+}
+function renderBig(){
+  const el = $('#big'); if(!el) return;
+  const m = bigMatch(), b = BIG && BIG[2] ? +BIG[2] : (m && (m.board || m.plan_board));
+  const head = `<div class="bh"><div><img class="logo" alt="FC Malters" src="${$('#favicon') ? $('#favicon').href : ''}"></div>
+    <div class="t"><b>${m ? mLabel(m) : (BIG[2] ? bnh(+BIG[2]) : 'Final')}</b><span>${m ? esc(fmtTxt(fmtOf(m))) : ''}</span></div>
+    <div class="r">${b ? bnh(b) : ''}<br><span class="sync"></span></div></div>`;
+  let body;
+  if(!D.config) body = `<div class="msg"><span>${syncState.ok===false ? 'Keine Verbindung zum Server' : 'Lädt …'}</span></div>`;
+  else if(!m) body = `<div class="msg"><b>${BIG[2] ? 'Im Moment kein Spiel' : 'Der Final folgt'}</b><span>${BIG[2] ? 'Sobald hier ein Spiel startet, erscheint es automatisch.' : 'Sobald die K.o.-Phase erstellt ist, erscheint er hier.'}</span></div>`;
+  else if(m.status==='done'){
+    const wa = m.winner===m.team_a, a = sideScore(m,'a'), c = sideScore(m,'b');
+    body = `<div class="msg"><span class="gold">${m.stage==='F' ? 'Turniersieger' : 'Sieger'}</span><b class="win">${esc(tn(m, wa?'a':'b'))}</b><span>${mLabel(m)} ${wa ? a+' : '+c : c+' : '+a} gegen ${esc(tn(m, wa?'b':'a'))}</span></div>`;
+  }
+  else if(m.status!=='live' || !m.live || !m.live.rest)
+    body = `<div class="msg"><b>${esc(tn(m,'a'))}<br><span style="font-size:4vh">gegen</span><br>${esc(tn(m,'b'))}</b><span>${m.status==='live' ? 'Das Spiel wird gerade eingerichtet. Gleich geht es los.' : hasT(m,'a') && hasT(m,'b') ? 'Das Spiel startet in Kürze.' : 'Die Teams stehen noch nicht fest.'}</span></div>`;
+  else {
+    const L = m.live, f = fmtOf(m), sets = f.sets > 1;
+    const side = i => {
+      const on = L.pend==null && L.turn===i, dl = on ? (L.darts||[]) : [];
+      const co = f.dout && on ? checkout(L.rest[i], 3 - dl.length) : '';
+      return `<div class="side ${on?'on':''}"><div class="nm" style="${(n=>n.length>28 ? 'font-size:3.4vh;white-space:normal' : n.length>18 ? 'font-size:4.2vh' : '')(tn(m, i?'b':'a'))}">${esc(tn(m, i?'b':'a'))}</div>
+        <div class="pl">${L.pend===i ? 'Gewinnt das Leg' : (L.pl && L.pl[i] ? (on ? 'Am Wurf: ' : 'Danach: ')+esc(L.pl[i]) : (on ? 'Am Wurf' : ''))}</div>
+        <div class="rest">${L.rest[i]}</div>
+        <div class="co">${co ? '<span>Checkout</span>'+esc(co) : ''}</div>
+        <div class="darts">${on ? [0,1,2].map(k=>`<i class="${dl[k]?'f':''}">${dl[k] ? esc(dl[k]) : '–'}</i>`).join('') : ''}</div>
+        <div class="st"><div>Ø 3 Darts<b>${L.avg ? esc(L.avg[i]) : '–'}</b></div><div>Letzte Aufnahme<b>${L.last && L.last[i]!=null ? esc(L.last[i]) : '–'}</b></div></div></div>`;
+    };
+    const mid = sets
+      ? `<div class="legs">${L.sets[0]}<em>:</em>${L.sets[1]}</div><small>Sätze</small><div class="legs" style="font-size:8vh">${L.legs[0]}<em>:</em>${L.legs[1]}</div><small>Legs im Satz</small>`
+      : `<div class="legs">${L.legsTot[0]}<em>:</em>${L.legsTot[1]}</div><small>Legs · Erster auf ${f.legs}</small>`;
+    body = `<div class="bm">${side(0)}<div class="mid">${mid}</div>${side(1)}</div>`;
+  }
+  el.innerHTML = head + body + `<div class="foot">${esc((D.config && D.config.title) || 'Darts-Turnier')} · Live</div>`;
+  paintSyncOnly();
+}
+function paintSyncOnly(){
+  const t = syncState.at ? new Date(syncState.at).toLocaleTimeString('de-CH') : '';
+  document.querySelectorAll('#big .sync').forEach(x=>x.textContent = syncState.ok===false ? 'Keine Verbindung' : (t ? 'Stand '+t : ''));
+}
+if(BIG){
+  // Das gezeigte Spiel öfter nachladen als den ganzen Plan
+  setInterval(async ()=>{
+    const m = bigMatch(); if(!m || m.status==='done') return;
+    try{
+      const r = await api('/rest/v1/matches?select=*&id=eq.'+m.id);
+      if(r && r[0]){ const i = D.matches.findIndex(x=>x.id===m.id); if(i>=0) D.matches[i] = r[0]; syncState = {ok:true, at:Date.now()}; renderBig(); }
+    }catch(e){ syncState = {ok:false, at:syncState.at}; renderBig(); }
+  }, 1500);
+}
+
 /* ---------- Start & Navigation ---------- */
 function setHash(h){ if(VISITOR) return; try{ history.replaceState(null, '', h ? '#'+h : location.pathname + location.search); }catch(e){} }
 function renderHome(){
@@ -1654,7 +1753,7 @@ function pushLive(){
   clearTimeout(liveT);
   liveT = setTimeout(()=>{
     if(!S || !S.cfg.tm || S.cfg.tm.id!==tm.id) return;
-    const L = {sets:S.sets, legs:S.legs, legsTot:[0,1].map(p=>S.lw.filter(w=>w.p===p).length), rest:S.scores, turn:S.turn};
+    const L = {sets:S.sets, legs:S.legs, legsTot:[0,1].map(p=>S.lw.filter(w=>w.p===p).length), rest:S.scores, turn:S.turn, darts:S.darts.slice(0,3), avg:[avg(0),avg(1)], last:[0,1].map(p=>S.log[p].length ? S.log[p][S.log[p].length-1] : null), pl:[0,1].map(p=>nPl(p)>1 ? plName(p,curPl(p)) : null), pend:S.pending ? S.pending.w : null};
     const k = tm.id + JSON.stringify(L); if(k===liveLast) return; liveLast = k;
     rpc('push_live', {p_code:BD.code, p_board:tm.board, p_match:tm.id, p_live:L}).catch(()=>{ liveLast = ''; });
   }, 1200);
